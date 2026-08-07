@@ -1,0 +1,19 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: herbal_clinic
+      POSTGRES_USER: herbal
+      POSTGRES_PASSWORD: change-me
+    ports:
+      - "5432:5432"
+    volumes:
+      - herbal_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U herbal -d herbal_clinic"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  herbal_pgdata:

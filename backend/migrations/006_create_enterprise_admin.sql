@@ -1,0 +1,24 @@
+INSERT INTO users
+(
+  organization_id,
+  account,
+  password_hash,
+  name,
+  phone,
+  role,
+  permissions,
+  must_change_password,
+  enabled
+)
+VALUES
+(
+  NULL,
+  'admin',
+  '$argon2id$v=19$m=65536,t=3,p=4$OA2y+Q+uzmbmKa2jgRaF1w$CCUKRra6P2HO4I/qM9BovkAqUM9oKqrLZy7IdLZYAXQ',
+  '企业管理员',
+  '',
+  'enterprise_admin',
+  '{}'::jsonb,
+  true,
+  true
+);

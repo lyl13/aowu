@@ -1,0 +1,32 @@
+# ===== 环境与密钥 =====
+# 本地环境变量（含数据库密码 / JWT_SECRET / CORS 等敏感配置）
+backend/.env
+.env
+*.local.env
+
+# ===== Node / 后端 =====
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+*.log
+npm-debug.log*
+backend/server.out.log
+backend/server.err.log
+
+# ===== IDE / 编辑器 =====
+.vs/
+.vscode/
+.idea/
+*.iml
+
+# ===== 操作系统 =====
+.DS_Store
+Thumbs.db
+
+# ===== 临时 / 打包产物 =====
+test.rar
+*.rar
+*.zip
+tmp/
+temp/

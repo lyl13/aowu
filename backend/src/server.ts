@@ -106,22 +106,13 @@ await app.register(statisticRoutes, { prefix: '/api/statistics' });
 await app.register(enterpriseRoutes, { prefix: '/api/enterprise' });
 await app.register(miaoyingRoutes, { prefix: '/api/miaoying' });
 await app.register(importRoutes, { prefix: '/api/enterprise/imports' });
-await app.register(uploadRoutes, { prefix: '/api/uploads' });
+await app.register(uploadRoutes, { prefix: '/uploads' });
 
-// 对象存储：将本地上传目录以 /uploads 对外静态托管（上传接口返回的相对 URL 直接可访问）。
-// UPLOAD_DIR 未配置时默认 backend/uploads；启动时确保目录存在。
+// 对象存储访问由 uploads 路由的鉴权 GET 提供（按机构隔离），不做公开静态托管。
+// 确保上传根目录存在（上传时也会懒创建）。
 {
   const uploadRoot = config.UPLOAD_DIR || resolve(process.cwd(), 'uploads');
   await import('node:fs/promises').then(({ mkdir }) => mkdir(uploadRoot, { recursive: true }));
-  try {
-    await app.register(fastifyStatic, {
-      root: uploadRoot,
-      prefix: '/uploads/',
-      decorateReply: false
-    });
-  } catch (error) {
-    app.log.warn(`uploads 静态目录注册失败：${(error as Error)?.message ?? error}`);
-  }
 }
 
 // #5 单进程托管前端静态文件（可选）：SERVE_STATIC=true 时启用。

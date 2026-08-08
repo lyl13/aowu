@@ -1,13 +1,11 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Sql } from 'postgres';
-import { authenticate, requireClinic } from '../auth.js';
+import { authenticate, requireClinic, requireRole } from '../auth.js';
 import { config } from '../config.js';
 import { requestDb } from '../services/db-scope.js';
 import { writeAudit } from '../services/audit.js';
-import { alert } from '../services/alert.js';
 import { transitionProcessingOrder, type ProcessingAction } from '../services/processing-state.js';
-import { buildOrderPayload, MiaoyingError, pushOrder } from '../services/miaoying.js';
 
 async function promoteDueOrders(db: Sql, organizationId: string): Promise<void> {
   const first = await db`UPDATE processing_orders SET status='awaiting_confirmation', reminder_stage=1 WHERE organization_id=${organizationId} AND status='cooling' AND cooling_until<=now() RETURNING id`;
@@ -34,7 +32,8 @@ export const processingOrderRoutes: FastifyPluginAsync = async (app) => {
     `;
   });
 
-  app.post('/:id/action', async (request, reply) => {
+    // 生产订单操作（提交/取消/暂挂）：仅管理员或医生可操作，助理无权。
+  app.post('/:id/action', { preHandler: requireRole('clinic_admin', 'doctor') }, async (request, reply) => {
     const organizationId = requireClinic(request, reply); if (!organizationId) return;
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const input = z.object({ action: z.enum(['submit','cancel','suspend']), reason: z.string().trim().max(1000).optional() }).parse(request.body);
@@ -47,23 +46,13 @@ export const processingOrderRoutes: FastifyPluginAsync = async (app) => {
     try { next = transitionProcessingOrder(order, input.action as ProcessingAction); }
     catch (error) { throw app.httpErrors.conflict(error instanceof Error ? error.message : '状态不允许'); }
     if (input.action === 'submit') {
-      try {
-        const payload = await buildOrderPayload(db, order.prescriptionId, organizationId);
-        const response = await pushOrder(payload);
-        const externalOrderNo = String((response.data as Record<string, unknown> | undefined)?.orderNo || (response.data as Record<string, unknown> | undefined)?.id || '');
-        await db`UPDATE processing_orders SET status='submitted',submitted_at=now(),external_order_no=${externalOrderNo},submission_error=NULL,submission_attempts=submission_attempts+1,last_submission_at=now(),miaoying_response_code=${String(response.code || 200)},miaoying_response_message=${String(response.msg || response.message || '成功')} WHERE id=${id}`;
-        await db`INSERT INTO processing_order_events(processing_order_id,event_type,from_status,to_status,reason,operator_id) VALUES (${id},'submitted',${order.status},'submitted','妙应已确认接收',${operator.id})`;
-        await writeAudit(db, { organizationId, operatorId: operator.id, action: 'submitted', targetType: 'processing_order', targetId: id, detail: { externalOrderNo }, ip: operator.ip });
-        return { status: 'submitted', externalOrderNo };
-            } catch (error) {
-        const message = error instanceof Error ? error.message : '妙应提交失败';
-        const code = error instanceof MiaoyingError ? error.code : 'MIAOYING_SUBMISSION_FAILED';
-        await db`UPDATE processing_orders SET status='submission_failed',submission_error=${message},submission_attempts=submission_attempts+1,last_submission_at=now(),miaoying_response_code=${code},miaoying_response_message=${message} WHERE id=${id}`;
-        await db`INSERT INTO processing_order_events(processing_order_id,event_type,from_status,to_status,reason,operator_id) VALUES (${id},'submission_failed',${order.status},'submission_failed',${message},${operator.id})`;
-        await writeAudit(db, { organizationId, operatorId: operator.id, action: 'submit_failed', targetType: 'processing_order', targetId: id, detail: { code, message }, ip: operator.ip });
-        void alert('error', 'miaoying_submission_failed', { processingOrderId: id, code, message }, { log: app.log });
-        return reply.code(502).send({ error: code, code, status: 'submission_failed', message, statusCode: 502 });
-      }
+      // V1：暂时关闭妙应自动提交（"先测试"）。不真实外呼妙应，仅标记 submitted 并保留待对接字段。
+      // 后续启用真实对接时，在下方接入 buildOrderPayload/pushOrder，并回填 external_order_no。
+      const note = '已提交（先测试，未对接妙应）';
+      await db`UPDATE processing_orders SET status='submitted',submitted_at=now(),external_order_no=NULL,submission_error=NULL,submission_attempts=submission_attempts+1,last_submission_at=now(),miaoying_response_code='TEST',miaoying_response_message=${note} WHERE id=${id}`;
+      await db`INSERT INTO processing_order_events(processing_order_id,event_type,from_status,to_status,reason,operator_id) VALUES (${id},'submitted',${order.status},'submitted',${note},${operator.id})`;
+      await writeAudit(db, { organizationId, operatorId: operator.id, action: 'submitted', targetType: 'processing_order', targetId: id, detail: { note }, ip: operator.ip });
+      return { status: 'submitted', externalOrderNo: null, note };
     }
     const secondReminderAt = input.action === 'suspend' && next.status === 'suspended' ? new Date(Date.now() + 2 * 60 * 60 * 1000) : null;
     await db`UPDATE processing_orders SET status=${next.status}, suspended_at=${input.action==='suspend'?new Date():null}, second_reminder_at=${secondReminderAt}, cancelled_at=${input.action==='cancel'?new Date():null}, cancel_reason=${input.action==='cancel'?(input.reason||'未填写'):null} WHERE id=${id}`;
@@ -72,7 +61,8 @@ export const processingOrderRoutes: FastifyPluginAsync = async (app) => {
     return { status: next.status, secondReminderAt };
   });
 
-  app.post('/:id/contact-enterprise', async (request, reply) => {
+  // 联系企业取消：仅管理员或医生。
+  app.post('/:id/contact-enterprise', { preHandler: requireRole('clinic_admin', 'doctor') }, async (request, reply) => {
     const organizationId = requireClinic(request, reply); if (!organizationId) return;
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const { reason } = z.object({ reason: z.string().trim().min(1).max(1000) }).parse(request.body);

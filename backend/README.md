@@ -35,13 +35,14 @@ npm run dev
 
 健康检查：`GET http://127.0.0.1:3000/health`
 
-演示诊所登录信息：
+演示诊所登录信息（密码由环境变量 `SEED_DEMO_PASSWORD` 指定，需 ≥12 位）：
 
 - 机构代码：`demo`
 - 账号：`clinic`
-- 临时密码：`ChangeMe123!`
 
-企业管理员使用机构代码 `enterprise`、账号 `enterprise` 和同一个临时密码。第一次登录必须修改密码。正式部署前必须删除演示数据。
+企业管理员使用机构代码 `enterprise`、账号 `enterprise` 和同一个临时密码。第一次登录必须修改密码。正式部署前必须删除演示数据并移除种子账号。
+
+> 安全：代码中没有任何硬编码的默认密码；演示密码纯由 `SEED_DEMO_PASSWORD` 注入。
 
 ## 测试（独立测试数据库）
 
@@ -109,11 +110,11 @@ Authorization: Bearer <accessToken>
 
 ## 当前边界
 
-- 当前只有访问令牌，没有刷新令牌和设备会话管理。
-- 尚未接入对象存储，因此 Logo、证照文件仍只保存 URL。
-- 治疗理疗项目、统计、成员管理等 API 已补齐，HTML 前端 `download-package/index.html` 已调用这些 API（含设置页「成员管理 / 信息安全」→ `/members`）。
-- 尚未实现定时任务进程；目前队列在查询时把到期订单推进到提醒状态。正式环境应增加独立任务调度器。
-- 当前环境无 Docker，已完成 TypeScript 类型检查、构建和状态机单元测试，但数据库迁移仍需在 PostgreSQL 环境执行一次集成验证。
+- ✅ 已实现刷新令牌 + 会话吊销（`POST /api/auth/refresh`、服务端吊销/强制下线）。
+- ✅ 已实现对象存储上传（`POST /api/uploads` + `/uploads` 静态托管，按机构隔离）。
+- ✅ 已实现后台定时任务（冷静期推进 + 幂等/会话清理，均用 DB advisory lock 多实例互斥）。
+- 治疗理疗项目、统计、成员管理等 API 已补齐，HTML 前端 `download-package/index.html` 已调用这些 API。
+- 中台真实对接未启用：`SEED` / 提交仍处"先测试"占位，保留 `external_order_no`/`submission_attempts` 等对接字段。
 
 ## 上线前必须补齐
 

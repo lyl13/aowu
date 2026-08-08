@@ -1,6 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { authenticate } from '../auth.js';
+import { authenticate, requireRole } from '../auth.js';
 import { requestDb } from '../services/db-scope.js';
 import { buildOrderPayload, downloadGoods, MiaoyingError } from '../services/miaoying.js';
 import { writeAudit } from '../services/audit.js';
@@ -8,9 +8,10 @@ import { writeAudit } from '../services/audit.js';
 export const miaoyingRoutes: FastifyPluginAsync = async (app) => {
   app.addHook('preHandler', authenticate);
 
-  app.post('/catalog/sync', async (request, reply) => {
+  // 商品库同步：仅企业管理员可触发（药品目录由企业维护，V1 范围）。
+  app.post('/catalog/sync', { preHandler: requireRole('enterprise_admin') }, async (request, reply) => {
     const input = z.object({ organizationId: z.uuid().optional() }).parse(request.body ?? {});
-    const organizationId = request.authUser.role === 'enterprise_admin' ? input.organizationId : request.authUser.organizationId;
+    const organizationId = input.organizationId;
     if (!organizationId) return reply.badRequest('请选择需要同步商品库的诊所');
     const db = await requestDb(request);
     const [organization] = await db<{ id: string; code: string; name: string }[]>`SELECT id,code,name FROM organizations WHERE id=${organizationId} AND enabled=true`;

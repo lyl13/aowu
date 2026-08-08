@@ -76,6 +76,11 @@ docs/_archive/          历史归档（会话交接 / 财务早期设计，仅�
   - 计价唯一来源 `pricing_policy_version`（机构两步查询，不再读 `app_settings`）；`quantity/unit` 冻结、fee seq 固定。
   - 视图/查询基于 ROOT 或机构 RLS context（裸查 FORCE 表返回 0 行）。
 - **企业端「处方上传」看板**：`GET /enterprise/upload-stats`——今日上传/成功/失败 + 失败原因 + 按诊所。
+- **刷新令牌 / 多设备会话（新增）**：session 绑定 refresh token（SHA-256 存储）+ 轮换（`POST /api/auth/refresh`）；前端 `apiFetch` 在 401 时自动刷新并重试一次。
+- **对象存储 / 证照（新增）**：`POST /api/uploads` 上传（图片/PDF 白名单、随机文件名）+ `/uploads` 静态托管。
+- **后台清理 / 多实例（新增）**：每小时清理过期幂等记录与会话；处理调度与清理均用 DB advisory lock 实现多实例互斥。
+- **监控告警（新增）**：可选 `ALERT_WEBHOOK_URL`，任务失败 / 订单提交失败等关键事件推送。
+- **时区口径（新增）**：统计/月对账/审计等日期过滤显式用 `AT TIME ZONE 'Asia/Shanghai'`。
 
 ## 架构评审 + 修复记录
 
@@ -94,8 +99,16 @@ docs/_archive/          历史归档（会话交接 / 财务早期设计，仅�
 | **中台真实对接** | 等中台方给签名/接口/凭证（见 `MTP_对接_提问清单.md`），硬阻塞 |
 | **运行时完整走查** | 手动 `npm start` 后浏览器过一遍全流程（代码层已全验证通过） |
 | **独立测试库集成测试** | `draft-org-validation.test.ts` 等集成用例需本机配置 `.env.test` + 建 `herbal_clinic_test` 库后才跑通（见 `backend/README.md`） |
-| 刷新令牌 / 设备会话 | 目前仅 access token，无 refresh / 多设备会话管理 |
-| 对象存储 / 证照 | Logo、证照目前只存 URL，未接对象存储 |
+| ✅ 财务管理入口 | `/enterprise/finance/monthly` 已改为读不可变财务快照 `org_total`（冻结口径），消除两套对不上的账 |
+| ✅ 企业单账号 + 不可删除 | 迁移 027：唯一索引保证企业账号至多一个；触发器保护不可删除/停用（逃生 GUC `app.bypass_enterprise_guard`） |
+| ✅ 企业端改密 | `POST /enterprise/password` + 前端「修改密码」按钮（下拉菜单） |
+| ✅ 敏感字段脱敏 | 审计日志 `detail`/`ip` 脱敏（`services/desensitize.ts`），手机号/地址/IP 打码 |
+| ✅ 刷新令牌 / 多设备会话 | 已实现：refresh token 轮换（`POST /api/auth/refresh`）+ 前端 401 自动刷新重试（迁移 026） |
+| ✅ 对象存储 / 证照 | 已实现：`POST /api/uploads` 上传（图片/PDF 白名单）+ `/uploads` 静态托管，Logo 证照可实际存文件 |
+| ✅ 时区口径 | 已修复：`statistics.ts` / `enterprise.ts` / `prescriptions.ts` / `audit-logs.ts` 显式 `AT TIME ZONE 'Asia/Shanghai'` |
+| ✅ 定时任务多实例 | 已实现：处理调度 + 清理任务均加 DB advisory lock，多实例互斥 |
+| ✅ 幂等/会话清理 | 已实现：每小时后台清理过期幂等记录与过期会话（`cleanup-task.ts`） |
+| ✅ 监控告警 | 已实现：可选 `ALERT_WEBHOOK_URL`，关键事件（任务失败/订单提交失败）POST 推送 |
 
 ## git 状态
 

@@ -1,26 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { sql } from '../db.js';
+import { alert } from './alert.js';
 
-/**
- * L4：冷静期状态机独立后台任务。
- *
- * 问题背景：原先「冷静期已到 → 待确认」这一状态迁移，依赖"有人打开代加工列表 / 执行操作"时才由
- * promoteDueOrders() 触发，无人访问时订单会一直滞留在 cooling，即使 cooling_until 早已到期。
- *
- * 本任务每 60 秒扫描一次，把 `status='cooling' && cooling_until<=now()` 的订单主动推进到
- * `awaiting_confirmation`（reminder_stage=1），不依赖任何用户访问页面。
- *
- * 幂等 / 不重复生成 event：
- *   - 单条 SQL（data-modifying CTE）内"原子改状态 + 写事件"，两步要么都成功要么整体回滚；
- *   - UPDATE 以 `status='cooling'` 为过滤条件，某订单一旦被推进，其 status 不再是 cooling，
- *     后续扫描不会再次命中 → 每单至多推进一次、至多产生一条 `first_reminder_due` 事件；
- *   - 与请求路径里的 promoteDueOrders 复用同一迁移条件（status='cooling' AND cooling_until<=now()），
- *     两者并发时也靠行锁 + 状态条件互斥去重，绝不会重复推进或重复生成 event。
- *
- * RLS：processing_orders 为 `FORCE ROW LEVEL SECURITY`（且子表 processing_order_events 不上 RLS）。
- *   后台任务没有用户会话，故在事务内 `SET LOCAL app.org_id='ROOT'`（企业旁路，用于全局写推进）；
- *   事务结束（COMMIT/ROLLBACK）后 SET LOCAL 自动失效，连接回池后状态干净，不影响其它请求的隔离。
- */
+// 冷静期后台扫描用的全局 advisory lock key（多实例下保证同一时刻只有一个实例执行扫描，
+// 避免多个进程重复推进/重复生成 event）。
+const COOLING_SCAN_LOCK_KEY = 20260807_0001_0000; // 两个 32 位段组成的自定义锁常量（int8）
 export function startProcessingScheduler(app: FastifyInstance, intervalMs = 60_000): () => void {
   const timer = setInterval(() => {
     void runPromoteCoolingOrders(app);
@@ -30,14 +14,19 @@ export function startProcessingScheduler(app: FastifyInstance, intervalMs = 60_0
   return () => clearInterval(timer);
 }
 
-/**
- * 扫描并推进「冷静期已到期」的代加工订单（cooling → awaiting_confirmation）。
- * 可独立测试/手动触发；依赖 app.log 输出日志。
- */
 export async function runPromoteCoolingOrders(app: FastifyInstance): Promise<void> {
   const db = await sql.reserve();
   try {
     await db.unsafe('BEGIN');
+    // 多实例互斥：try 拿 advisory lock，拿不到说明已有其它实例在扫，本次直接跳过。
+    // 注意：advisory lock 是本连接事务级（session-level 锁保持到显式 release / 会话结束），
+    // 事务内取得后若某实例异常未 release，会因连接回池被 postgres.js 复位而释放。
+    const [locked] = await db<{ ok: number }[]>`SELECT pg_try_advisory_xact_lock(${COOLING_SCAN_LOCK_KEY})::int AS ok`;
+    if (!locked || locked.ok !== 1) {
+    await db.unsafe('COMMIT');
+      app.log.debug({ event: 'cooling_period_scan_skipped' }, '冷静期扫描：另一实例正在执行，本次跳过');
+      return;
+    }
     await db.unsafe(`SET LOCAL app.org_id = 'ROOT'`);
     // data-modifying CTE：原子完成"改状态 + 写事件"，只有被推进的行才会插入事件。
     const affected = await db`
@@ -60,7 +49,10 @@ export async function runPromoteCoolingOrders(app: FastifyInstance): Promise<voi
   } catch (error) {
     try { await db.unsafe('ROLLBACK'); } catch { /* ignore */ }
     app.log.error({ event: 'cooling_period_scan_failed', err: error }, '冷静期后台任务执行失败');
+    void alert('error', 'cooling_period_scan_failed', { error: (error as Error)?.message ?? error }, { log: app.log });
   } finally {
     db.release();
   }
 }
+
+

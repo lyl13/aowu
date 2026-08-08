@@ -29,9 +29,11 @@ import { statisticRoutes } from './routes/statistics.js';
 import { draftRoutes } from './routes/drafts.js';
 import { enterpriseRoutes } from './routes/enterprise.js';
 import { startProcessingScheduler } from './services/processing-scheduler.js';
+import { startCleanupTask } from './services/cleanup-task.js';
 import { verifyCsrf } from './services/csrf.js';
 import { miaoyingRoutes } from './routes/miaoying.js';
 import { importRoutes } from './routes/imports.js';
+import { uploadRoutes } from './routes/uploads.js';
 
 const app = Fastify({ logger: config.NODE_ENV === 'development' ? { transport: { target: 'pino-pretty' } } : true, trustProxy: config.TRUST_PROXY ? '127.0.0.1' : false });
 
@@ -104,6 +106,23 @@ await app.register(statisticRoutes, { prefix: '/api/statistics' });
 await app.register(enterpriseRoutes, { prefix: '/api/enterprise' });
 await app.register(miaoyingRoutes, { prefix: '/api/miaoying' });
 await app.register(importRoutes, { prefix: '/api/enterprise/imports' });
+await app.register(uploadRoutes, { prefix: '/api/uploads' });
+
+// 对象存储：将本地上传目录以 /uploads 对外静态托管（上传接口返回的相对 URL 直接可访问）。
+// UPLOAD_DIR 未配置时默认 backend/uploads；启动时确保目录存在。
+{
+  const uploadRoot = config.UPLOAD_DIR || resolve(process.cwd(), 'uploads');
+  await import('node:fs/promises').then(({ mkdir }) => mkdir(uploadRoot, { recursive: true }));
+  try {
+    await app.register(fastifyStatic, {
+      root: uploadRoot,
+      prefix: '/uploads/',
+      decorateReply: false
+    });
+  } catch (error) {
+    app.log.warn(`uploads 静态目录注册失败：${(error as Error)?.message ?? error}`);
+  }
+}
 
 // #5 单进程托管前端静态文件（可选）：SERVE_STATIC=true 时启用。
 // 前端已默认走同域相对路径 `/api`，故由本服务直接提供页面，/api 即为后端自身。
@@ -130,8 +149,12 @@ if (config.SERVE_STATIC) {
 // 优雅关闭时停止定时器，避免信号后仍尝试访问数据库。
 const stopProcessingScheduler = startProcessingScheduler(app);
 
+// 后台清理任务（每小时）：清理过期幂等记录与过期会话，防止数据膨胀。
+const stopCleanupTask = startCleanupTask(app);
+
 const shutdown = async (): Promise<void> => {
   stopProcessingScheduler();
+  stopCleanupTask();
   await app.close();
   await closeDatabase();
 };

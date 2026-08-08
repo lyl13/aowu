@@ -224,6 +224,13 @@ sudo ufw enable
 - **保留**：`drugs` 药品基础目录（可复用）
 - 密码示例 `ChangeMe123!` 一律不可保留
 
+> ⚠️ 迁移 `027` 之后，企业账号（`organization_id IS NULL`）受保护：**至多一个、且不可删除/停用**（防止误删线上唯一超管）。
+> 因此清理**演示 `enterprise` 账号**时，需先临时放行（在 psql 会话里）：
+> ```bash
+> sudo -u postgres psql -d herbal_clinic -c "SET app.bypass_enterprise_guard='true'; BEGIN; ...删除 enterprise 相关行...; COMMIT;"
+> ```
+> 正式生产环境的企业账号应自建，不再经 `db:seed` 演示账号。
+
 按外键顺序删：`audit_logs` → `users` → `organizations`（可复用 `docs/_archive/handoff/GIT_交接文档_2026-08-05.md` 的事务脚本）。
 
 ---

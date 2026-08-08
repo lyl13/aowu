@@ -33,8 +33,10 @@
 - ✅ **`migrate.ts`**：已用 `import.meta.url` 定位迁移目录，`build` 已复制 migrations 到 `dist/`。
 - 🟡 **后端默认监听 `127.0.0.1`**（只对 nginx 开放）；`CORS_ORIGIN` 上线设正式域名。`trustProxy: true` 已开。
 - 🟡 **前端 API 地址**：`index.html` 内联逻辑默认同源走 nginx 反代（本地用 `window.HP_API_BASE` 或端口探测覆盖）。
+- 🟡 **对象存储 `/uploads`**：新增上传保存在 `UPLOAD_DIR`（默认 `backend/uploads`）并由后端 `/uploads` 托管。nginx 部署时需把 `/uploads/` 也反代到后端（或在 nginx 静态根下放置 upload 目录）。
 - ✅ **后端具备单进程托管静态文件能力**：`SERVE_STATIC=true` 时由后端托管 `download-package` 并做 SPA 回退（默认走 nginx，故线上 `false`）。
 - 🔴 **密钥与演示数据**：`config.ts` zod 强校验 `JWT_SECRET ≥ 32`、`DATABASE_URL` 必填。上线必须换强 `JWT_SECRET`、改库密码、清演示账号（`demo`/`clinic`/`enterprise`/`ChangeMe123!`），详见 `DEPLOY.md` 数据清理章节。
+- 🆕 **新增环境变量**（均有默认，可缺省）：`REFRESH_TOKEN_MINUTES`（默认 10080=7天）、`UPLOAD_DIR` / `UPLOAD_MAX_MB`（默认 5）、`ALERT_WEBHOOK_URL`（可选告警 webhook）。
 
 ---
 
@@ -76,6 +78,11 @@
 - 业务闭环：完成接诊（多处方 + 幂等）、服务端重算金额、处方作废、常用方、药品价格、代加工状态机、统计、审计。
 - 财务快照 014–020：9 张基表 + RLS + 不可变 Trigger + 索引 + 历史回填 + 只读视图 + 实时生成 service。
 - 企业端「处方上传」看板（`/enterprise/upload-stats`）。
+- **（新增，026）刷新令牌/多设备会话**：`sessions` 扩展 `refresh_token_hash`/`refresh_expires_at`；`POST /api/auth/refresh` 轮换；前端 401 自动刷新重试。
+- **（新增）对象存储**：`POST /api/uploads`（图片/PDF 白名单）+ `/uploads` 静态托管，供 Logo/证照。
+- **（新增）多实例定时任务**：处理调度 + 清理任务用 DB advisory lock 互斥；每小时清理过期幂等/会话。
+- **（新增）时区口径**：统计/月对账/审计日期过滤显式 `AT TIME ZONE 'Asia/Shanghai'`。
+- **（新增）监控告警**：可选 `ALERT_WEBHOOK_URL` 推送关键事件。
 
 详细修复记录（D1/L1/L4 等）与项目级总览见 `PROJECT_SUMMARY.md`；S/H 级剩余待办见 `docs/上线前审计_第二轮.md`。
 

@@ -32,8 +32,8 @@ export const prescriptionRoutes: FastifyPluginAsync = async (app) => {
       WHERE p.organization_id=${organizationId}
         AND (${query.q}='' OR v.patient_snapshot->>'name' ILIKE ${pattern}
              OR v.patient_snapshot->>'phone' LIKE ${pattern} OR v.diagnosis ILIKE ${pattern})
-        AND (${query.from ?? null}::date IS NULL OR p.created_at>=${query.from ?? null}::date)
-        AND (${query.to ?? null}::date IS NULL OR p.created_at<(${query.to ?? null}::date+INTERVAL '1 day'))
+        AND (${query.from ?? null}::date IS NULL OR p.created_at>=(${query.from ?? null}::date AT TIME ZONE 'Asia/Shanghai'))
+        AND (${query.to ?? null}::date IS NULL OR p.created_at<((${query.to ?? null}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day'))
       ORDER BY p.created_at DESC
       LIMIT ${query.limit} OFFSET ${query.offset}
     `;

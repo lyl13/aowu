@@ -15,21 +15,21 @@ export const statisticRoutes: FastifyPluginAsync = async (app) => {
     const db = await requestDb(request);
     const [summary] = await db`
       WITH visit_base AS (
-        SELECT v.id,v.doctor_id,v.created_at::date AS day
+        SELECT v.id,v.doctor_id,(v.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day
         FROM visits v
         WHERE v.organization_id=${organizationId} AND v.status='completed'
-          AND v.created_at>=${query.from}::date AND v.created_at<(${query.to}::date+INTERVAL '1 day')
+          AND v.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND v.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
       ), prescription_base AS (
-        SELECT p.id,p.visit_id,p.total_amount,p.created_at::date AS day,v.doctor_id
+        SELECT p.id,p.visit_id,p.total_amount,(p.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day,v.doctor_id
         FROM prescriptions p JOIN visits v ON v.id=p.visit_id
         WHERE p.organization_id=${organizationId} AND p.status='completed'
-          AND p.created_at>=${query.from}::date AND p.created_at<(${query.to}::date+INTERVAL '1 day')
+          AND p.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND p.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
       ), treatment_base AS (
-        SELECT v.id AS visit_id,v.doctor_id,v.created_at::date AS day,COALESCE(SUM(vt.amount),0) AS amount
+        SELECT v.id AS visit_id,v.doctor_id,(v.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day,COALESCE(SUM(vt.amount),0) AS amount
         FROM visits v LEFT JOIN visit_treatments vt ON vt.visit_id=v.id
         WHERE v.organization_id=${organizationId} AND v.status='completed'
-          AND v.created_at>=${query.from}::date AND v.created_at<(${query.to}::date+INTERVAL '1 day')
-        GROUP BY v.id,v.doctor_id,v.created_at::date
+          AND v.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND v.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
+        GROUP BY v.id,v.doctor_id,(v.created_at AT TIME ZONE 'Asia/Shanghai')::date
       )
       SELECT
         (SELECT COUNT(*) FROM visit_base) AS visit_count,
@@ -43,19 +43,19 @@ export const statisticRoutes: FastifyPluginAsync = async (app) => {
         SELECT v.doctor_id,COUNT(*) AS visit_count
         FROM visits v
         WHERE v.organization_id=${organizationId} AND v.status='completed'
-          AND v.created_at>=${query.from}::date AND v.created_at<(${query.to}::date+INTERVAL '1 day')
+          AND v.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND v.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
         GROUP BY v.doctor_id
       ), rx AS (
         SELECT v.doctor_id,COUNT(*) AS prescription_count,COALESCE(SUM(p.total_amount),0) AS prescription_amount
         FROM prescriptions p JOIN visits v ON v.id=p.visit_id
         WHERE p.organization_id=${organizationId} AND p.status='completed'
-          AND p.created_at>=${query.from}::date AND p.created_at<(${query.to}::date+INTERVAL '1 day')
+          AND p.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND p.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
         GROUP BY v.doctor_id
       ), tx AS (
         SELECT v.doctor_id,COALESCE(SUM(vt.amount),0) AS treatment_amount
         FROM visits v JOIN visit_treatments vt ON vt.visit_id=v.id
         WHERE v.organization_id=${organizationId} AND v.status='completed'
-          AND v.created_at>=${query.from}::date AND v.created_at<(${query.to}::date+INTERVAL '1 day')
+          AND v.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND v.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
         GROUP BY v.doctor_id
       )
       SELECT u.id AS doctor_id,u.name AS doctor_name,COALESCE(visit_count.visit_count,0) AS visit_count,
@@ -69,23 +69,23 @@ export const statisticRoutes: FastifyPluginAsync = async (app) => {
     `;
     const days = await db`
       WITH visit_count AS (
-        SELECT v.created_at::date AS day,COUNT(*) AS visit_count
+        SELECT (v.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day,COUNT(*) AS visit_count
         FROM visits v
         WHERE v.organization_id=${organizationId} AND v.status='completed'
-          AND v.created_at>=${query.from}::date AND v.created_at<(${query.to}::date+INTERVAL '1 day')
-        GROUP BY v.created_at::date
+          AND v.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND v.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
+        GROUP BY (v.created_at AT TIME ZONE 'Asia/Shanghai')::date
       ), rx AS (
-        SELECT p.created_at::date AS day,COUNT(*) AS prescription_count,COALESCE(SUM(p.total_amount),0) AS prescription_amount
+        SELECT (p.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day,COUNT(*) AS prescription_count,COALESCE(SUM(p.total_amount),0) AS prescription_amount
         FROM prescriptions p
         WHERE p.organization_id=${organizationId} AND p.status='completed'
-          AND p.created_at>=${query.from}::date AND p.created_at<(${query.to}::date+INTERVAL '1 day')
-        GROUP BY p.created_at::date
+          AND p.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND p.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
+        GROUP BY (p.created_at AT TIME ZONE 'Asia/Shanghai')::date
       ), tx AS (
-        SELECT v.created_at::date AS day,COALESCE(SUM(vt.amount),0) AS treatment_amount
+        SELECT (v.created_at AT TIME ZONE 'Asia/Shanghai')::date AS day,COALESCE(SUM(vt.amount),0) AS treatment_amount
         FROM visits v JOIN visit_treatments vt ON vt.visit_id=v.id
         WHERE v.organization_id=${organizationId} AND v.status='completed'
-          AND v.created_at>=${query.from}::date AND v.created_at<(${query.to}::date+INTERVAL '1 day')
-        GROUP BY v.created_at::date
+          AND v.created_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai') AND v.created_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
+        GROUP BY (v.created_at AT TIME ZONE 'Asia/Shanghai')::date
       )
       SELECT visit_count.day,COALESCE(visit_count.visit_count,0) AS visit_count,
         COALESCE(rx.prescription_count,0) AS prescription_count,
@@ -105,7 +105,7 @@ export const statisticRoutes: FastifyPluginAsync = async (app) => {
       SELECT v.id,v.diagnosis,v.medical_history,v.advice,v.patient_snapshot,v.completed_at,v.created_at,u.name AS doctor_name
       FROM visits v JOIN users u ON u.id=v.doctor_id
       WHERE v.organization_id=${organizationId} AND v.status='completed'
-        AND v.created_at>=${date}::date AND v.created_at<(${date}::date+INTERVAL '1 day')
+        AND v.created_at>=(${date}::date AT TIME ZONE 'Asia/Shanghai') AND v.created_at<((${date}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
       ORDER BY v.created_at DESC
     `;
     const visitIds = visits.map((visit) => String(visit.id));
@@ -137,7 +137,7 @@ export const statisticRoutes: FastifyPluginAsync = async (app) => {
              v.diagnosis,v.patient_snapshot,u.name AS doctor_name
       FROM prescriptions p JOIN visits v ON v.id=p.visit_id JOIN users u ON u.id=v.doctor_id
       WHERE p.organization_id=${organizationId} AND p.status='completed'
-        AND p.created_at>=${date}::date AND p.created_at<(${date}::date+INTERVAL '1 day')
+        AND p.created_at>=(${date}::date AT TIME ZONE 'Asia/Shanghai') AND p.created_at<((${date}::date AT TIME ZONE 'Asia/Shanghai')+INTERVAL '1 day')
       ORDER BY p.created_at DESC
     `;
   });

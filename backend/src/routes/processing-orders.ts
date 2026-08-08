@@ -5,6 +5,7 @@ import { authenticate, requireClinic } from '../auth.js';
 import { config } from '../config.js';
 import { requestDb } from '../services/db-scope.js';
 import { writeAudit } from '../services/audit.js';
+import { alert } from '../services/alert.js';
 import { transitionProcessingOrder, type ProcessingAction } from '../services/processing-state.js';
 import { buildOrderPayload, MiaoyingError, pushOrder } from '../services/miaoying.js';
 
@@ -54,12 +55,13 @@ export const processingOrderRoutes: FastifyPluginAsync = async (app) => {
         await db`INSERT INTO processing_order_events(processing_order_id,event_type,from_status,to_status,reason,operator_id) VALUES (${id},'submitted',${order.status},'submitted','妙应已确认接收',${operator.id})`;
         await writeAudit(db, { organizationId, operatorId: operator.id, action: 'submitted', targetType: 'processing_order', targetId: id, detail: { externalOrderNo }, ip: operator.ip });
         return { status: 'submitted', externalOrderNo };
-      } catch (error) {
+            } catch (error) {
         const message = error instanceof Error ? error.message : '妙应提交失败';
         const code = error instanceof MiaoyingError ? error.code : 'MIAOYING_SUBMISSION_FAILED';
         await db`UPDATE processing_orders SET status='submission_failed',submission_error=${message},submission_attempts=submission_attempts+1,last_submission_at=now(),miaoying_response_code=${code},miaoying_response_message=${message} WHERE id=${id}`;
         await db`INSERT INTO processing_order_events(processing_order_id,event_type,from_status,to_status,reason,operator_id) VALUES (${id},'submission_failed',${order.status},'submission_failed',${message},${operator.id})`;
         await writeAudit(db, { organizationId, operatorId: operator.id, action: 'submit_failed', targetType: 'processing_order', targetId: id, detail: { code, message }, ip: operator.ip });
+        void alert('error', 'miaoying_submission_failed', { processingOrderId: id, code, message }, { log: app.log });
         return reply.code(502).send({ error: code, code, status: 'submission_failed', message, statusCode: 502 });
       }
     }

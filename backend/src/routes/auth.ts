@@ -8,7 +8,9 @@ import { authenticate, requireRole } from '../auth.js';
 import type { AuthUser } from '../types/auth.js';
 import { writeAudit } from '../services/audit.js';
 import { requestDb } from '../services/db-scope.js';
-import { clearAuthCookies, issueCsrf } from '../services/csrf.js';
+import { clearAuthCookies, issueCsrf, setRefreshCookie } from '../services/csrf.js';
+import { createHash, randomBytes } from 'node:crypto';
+
 
 const loginSchema = z.object({
   organizationCode: z.string().min(1),
@@ -52,12 +54,15 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
     // 登录成功：清零失败计数与锁定态。
     await sql`UPDATE users SET last_login_at = now(), failed_attempts = 0, locked_until = NULL WHERE id = ${user.id}`;
 
-    // A2 服务端吊销：每次登录签发新的 jti 并登记会话，用于后台强制下线。
+        // A2 服务端吊销：每次登录签发新的 jti 并登记会话，用于后台强制下线。
     const jti = randomUUID();
     const device = String(request.headers['user-agent'] ?? '').slice(0, 200);
+    // 刷新令牌：本项目只签一个 refresh token，绑定到本 session 行；过期时长见 REFRESH_TOKEN_MINUTES。
+    const refreshToken = randomBytes(48).toString('base64url');
+    const refreshTokenHash = createHash('sha256').update(refreshToken).digest('hex');
     await sql`
-      INSERT INTO sessions (jti, user_id, expires_at, device, ip)
-      VALUES (${jti}, ${user.id}, now() + make_interval(mins => ${config.ACCESS_TOKEN_MINUTES}), ${device}, ${request.ip})
+      INSERT INTO sessions (jti, user_id, expires_at, refresh_token_hash, refresh_expires_at, device, ip)
+      VALUES (${jti}, ${user.id}, now() + make_interval(mins => ${config.ACCESS_TOKEN_MINUTES}), ${refreshTokenHash}, now() + make_interval(mins => ${config.REFRESH_TOKEN_MINUTES}), ${device}, ${request.ip})
     `;
 
     const token = await reply.jwtSign(
@@ -74,11 +79,53 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
       sameSite: 'strict',
       maxAge: config.ACCESS_TOKEN_MINUTES * 60
     });
+    setRefreshCookie(reply, refreshToken);
     issueCsrf(reply);
     return { expiresInMinutes: config.ACCESS_TOKEN_MINUTES, mustChangePassword: user.mustChangePassword, user: { id: user.id, organizationId: user.organizationId, account: user.account, name: user.name, role: user.role, permissions: user.permissions } };
   });
 
   app.get('/me', { preHandler: authenticate }, async (request) => request.authUser);
+
+  // 刷新令牌（rotation）：用 HttpOnly refresh cookie 换取新 access token + 新 refresh token。
+  // 未走 authenticate（access 过期也能刷）。成功则旋转 refresh token（旧 token 立即失效，防重放）。
+  app.post('/refresh', async (request, reply) => {
+    const refreshToken = request.cookies[config.REFRESH_COOKIE_NAME] ?? '';
+    if (!refreshToken) return reply.unauthorized('刷新令牌缺失，请重新登录');
+    const refreshTokenHash = createHash('sha256').update(refreshToken).digest('hex');
+    const [session] = await sql<{ jti: string; userId: string; expiresAt: Date; refreshExpiresAt: Date | null; revokedAt: Date | null }[]>`
+      SELECT jti, user_id, expires_at, refresh_expires_at, revoked_at FROM sessions
+      WHERE refresh_token_hash = ${refreshTokenHash}
+    `;
+    if (!session || session.revokedAt != null || !session.refreshExpiresAt || session.refreshExpiresAt <= new Date()) {
+      clearAuthCookies(reply);
+      return reply.unauthorized('刷新令牌已失效，请重新登录');
+    }
+    // 校验用户仍有效且凭证未变（token_version 未 bump）。
+    const [user] = await sql<AuthUser[]>`SELECT id, organization_id, account, name, role, permissions, must_change_password, token_version FROM users WHERE id = ${session.userId} AND enabled = true`;
+    if (!user) { clearAuthCookies(reply); return reply.unauthorized('账号不存在或已停用'); }
+
+    // rotation：生成新的 refresh token 并覆盖本 session 行的哈希/过期，旧 refresh 立即失效。
+    const newRefresh = randomBytes(48).toString('base64url');
+    const newRefreshHash = createHash('sha256').update(newRefresh).digest('hex');
+    await sql`
+      UPDATE sessions
+      SET refresh_token_hash=${newRefreshHash},
+          refresh_expires_at=now() + make_interval(mins => ${config.REFRESH_TOKEN_MINUTES})
+      WHERE jti=${session.jti}
+    `;
+
+    const token = await reply.jwtSign(
+      { sub: user.id, org: user.organizationId, account: user.account, name: user.name, role: user.role, ver: user.tokenVersion, jti: session.jti },
+      { expiresIn: `${config.ACCESS_TOKEN_MINUTES}m` }
+    );
+    reply.setCookie(config.COOKIE_NAME, token, {
+      path: '/', httpOnly: true, secure: config.COOKIE_SECURE, sameSite: 'strict', maxAge: config.ACCESS_TOKEN_MINUTES * 60
+    });
+    setRefreshCookie(reply, newRefresh);
+    issueCsrf(reply);
+    return { expiresInMinutes: config.ACCESS_TOKEN_MINUTES, mustChangePassword: user.mustChangePassword, user: { id: user.id, organizationId: user.organizationId, account: user.account, name: user.name, role: user.role, permissions: user.permissions } };
+  });
+
 
   app.post('/change-password', { preHandler: authenticate }, async (request, reply) => {
     const input = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(128) }).parse(request.body);

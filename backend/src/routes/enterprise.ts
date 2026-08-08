@@ -4,11 +4,30 @@ import { z } from 'zod';
 import { requireRole } from '../auth.js';
 import { requestDb } from '../services/db-scope.js';
 import { writeAudit } from '../services/audit.js';
+import { desensitizeAuditRow } from '../services/desensitize.js';
 
 const roleSchema = z.enum(['clinic_admin', 'doctor', 'assistant']);
 
 export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
   app.addHook('preHandler', requireRole('enterprise_admin'));
+
+  // 企业端修改密码（自助）：验证当前密码 → 更新 → token_version+1 并吊销本账号全部会话。
+  // 企业账号为单账号且不可删除/停用（见迁移 027），此接口是唯一受支持的改密入口。
+  app.post('/password', async (request, reply) => {
+    const input = z.object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(128) }).parse(request.body);
+    const operator = { id: request.authUser.id, ip: request.ip };
+    const db = await requestDb(request);
+    const [row] = await db<{ passwordHash: string }[]>`SELECT password_hash FROM users WHERE id=${operator.id}`;
+    if (!row || !(await argon2.verify(row.passwordHash, input.currentPassword))) return reply.badRequest('当前密码不正确');
+    const passwordHash = await argon2.hash(input.newPassword);
+    // 改密即失效：token_version + 1 + 吊销全部会话（含 access 与 refresh）。
+    await db`UPDATE users SET password_hash=${passwordHash}, must_change_password=false, token_version=token_version+1 WHERE id=${operator.id}`;
+    await db`UPDATE sessions SET revoked_at=now() WHERE user_id=${operator.id} AND revoked_at IS NULL`;
+    await writeAudit(db, { organizationId: null, operatorId: operator.id, action: 'enterprise_change_password', targetType: 'user', targetId: operator.id, ip: operator.ip });
+    return { success: true };
+  });
+
+
 
   app.get('/organizations', async (request) => {
     const db = await requestDb(request);
@@ -246,41 +265,56 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
   `;
   });
 
+    // 企业月度财务对账：统一读不可变财务快照（冻结口径，SOT = prescription_finance_snapshot.org_total，016 不可变保护），
+  // 替代按 prescription_items 实时重算，消除两套口径对不上的问题。
+  //   - drug_settlement_amount = snapshot.drug_org_total（企业应收药品结算额）
+  //   - express_amount        = snapshot 中 express_fee 的企业口径金额
+  //   - payable_amount        = snapshot.org_total（企业应付/结算总额 = drug_org + fee_org）
+  // 兼容：对尚无快照的历史处方（未回填），降级为原实时重算口径，保证报表不丢单。
   app.get('/finance/monthly', async (request) => {
     const query = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }).parse(request.query);
     const start = `${query.month}-01`;
     const db = await requestDb(request);
     return db`
-      WITH prescription_settlement AS (
-        SELECT p.id,p.organization_id,p.prescription_no,p.express_fee,p.completed_at,
-          COALESCE(SUM(pi.single_dose_g * p.doses * COALESCE(pi.settlement_unit_price, pi.patient_unit_price)),0) AS drug_settlement_amount
+      WITH monthly_rx AS (
+        SELECT p.id,p.organization_id,p.completed_at,p.express_fee,
+               s.id AS snapshot_id,
+               s.drug_org_total,
+               s.org_total,
+               ef.org_amount AS express_org_amount,
+               COALESCE(SUM(pi.single_dose_g * p.doses * COALESCE(pi.settlement_unit_price, pi.patient_unit_price)),0) AS recompute_drug
         FROM prescriptions p
-        LEFT JOIN prescription_items pi ON pi.prescription_id=p.id
+        LEFT JOIN prescription_finance_snapshot s ON s.prescription_id = p.id
+        LEFT JOIN prescription_finance_snapshot_fee ef
+               ON ef.snapshot_id = s.prescription_id AND ef.fee_type = 'express_fee'
+        LEFT JOIN prescription_items pi ON pi.prescription_id = p.id
         WHERE p.status='completed'
           AND p.processing_type <> 'none'
-          AND p.completed_at>=${start}::date
-          AND p.completed_at<(${start}::date + INTERVAL '1 month')
-        GROUP BY p.id
+          AND p.completed_at>=(${start}::date AT TIME ZONE 'Asia/Shanghai')
+          AND p.completed_at<((${start}::date AT TIME ZONE 'Asia/Shanghai') + INTERVAL '1 month')
+        GROUP BY p.id, p.organization_id, p.completed_at, p.express_fee,
+                 s.id, s.drug_org_total, s.org_total, ef.org_amount
       )
       SELECT o.id AS organization_id,o.code AS organization_code,o.name AS organization_name,
-        COUNT(ps.id)::int AS prescription_count,
-        COALESCE(SUM(ps.drug_settlement_amount),0)::numeric(12,2) AS drug_settlement_amount,
-        COALESCE(SUM(CASE WHEN ps.express_fee>0 THEN ps.express_fee ELSE 0 END),0)::numeric(12,2) AS express_amount,
-        (COALESCE(SUM(ps.drug_settlement_amount),0)+COALESCE(SUM(CASE WHEN ps.express_fee>0 THEN ps.express_fee ELSE 0 END),0))::numeric(12,2) AS payable_amount
+        COUNT(mr.id)::int AS prescription_count,
+        COALESCE(SUM(COALESCE(mr.drug_org_total, mr.recompute_drug)),0)::numeric(12,2) AS drug_settlement_amount,
+        COALESCE(SUM(COALESCE(mr.express_org_amount, mr.express_fee)),0)::numeric(12,2) AS express_amount,
+        COALESCE(SUM(COALESCE(mr.org_total, mr.recompute_drug + COALESCE(mr.express_fee,0))),0)::numeric(12,2) AS payable_amount
       FROM organizations o
-      LEFT JOIN prescription_settlement ps ON ps.organization_id=o.id
+      LEFT JOIN monthly_rx mr ON mr.organization_id=o.id
       GROUP BY o.id
       ORDER BY payable_amount DESC,o.created_at DESC
     `;
   });
 
-  app.get('/audit-logs', async (request) => {
+    app.get('/audit-logs', async (request) => {
     const db = await requestDb(request);
-    return db`
+    const rows = await db`
     SELECT al.id,al.organization_id,o.name AS organization_name,al.action,al.target_type,al.target_id,al.detail,al.ip,al.created_at,u.name AS operator_name,u.account AS operator_account
     FROM audit_logs al LEFT JOIN organizations o ON o.id=al.organization_id LEFT JOIN users u ON u.id=al.operator_id
         ORDER BY al.created_at DESC LIMIT 300
   `;
+    return rows.map(desensitizeAuditRow);
   });
 
   // 企业端 · 今日处方上传实时看板统计。
@@ -295,7 +329,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
         COUNT(*) FILTER (WHERE e.event_type='submission_failed')::int AS failed
       FROM processing_order_events e
       JOIN processing_orders po ON po.id = e.processing_order_id
-      WHERE e.event_type IN ('submit','submission_failed') AND e.created_at::date = ${day}::date
+      WHERE e.event_type IN ('submit','submission_failed') AND (e.created_at AT TIME ZONE 'Asia/Shanghai')::date = ${day}::date
     `;
     const success = Number(picked[0]?.success || 0);
     const failed = Number(picked[0]?.failed || 0);
@@ -303,7 +337,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
       SELECT po.submission_error AS reason, COUNT(*)::int AS count
       FROM processing_order_events e
       JOIN processing_orders po ON po.id = e.processing_order_id
-      WHERE e.event_type='submission_failed' AND e.created_at::date = ${day}::date
+      WHERE e.event_type='submission_failed' AND (e.created_at AT TIME ZONE 'Asia/Shanghai')::date = ${day}::date
         AND po.submission_error IS NOT NULL AND po.submission_error <> ''
       GROUP BY po.submission_error
       ORDER BY count DESC
@@ -316,7 +350,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
       FROM processing_order_events e
       JOIN processing_orders po ON po.id = e.processing_order_id
       JOIN organizations o ON o.id = po.organization_id
-      WHERE e.event_type IN ('submit','submission_failed') AND e.created_at::date = ${day}::date
+      WHERE e.event_type IN ('submit','submission_failed') AND (e.created_at AT TIME ZONE 'Asia/Shanghai')::date = ${day}::date
       GROUP BY o.id, o.name, o.code
       ORDER BY (COUNT(*) FILTER (WHERE e.event_type='submit') + COUNT(*) FILTER (WHERE e.event_type='submission_failed')) DESC
     `;

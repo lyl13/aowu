@@ -289,7 +289,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
                ON ef.snapshot_id = s.prescription_id AND ef.fee_type = 'express_fee'
         LEFT JOIN prescription_items pi ON pi.prescription_id = p.id
         WHERE p.status='completed'
-          AND p.processing_type <> 'none'
+          AND p.processing_type IN ('decoction','concentrate','paste','powder','pill','granule','teabag','capsule')
           AND p.completed_at>=(${start}::date AT TIME ZONE 'Asia/Shanghai')
           AND p.completed_at<((${start}::date AT TIME ZONE 'Asia/Shanghai') + INTERVAL '1 month')
         GROUP BY p.id, p.organization_id, p.completed_at, p.express_fee,

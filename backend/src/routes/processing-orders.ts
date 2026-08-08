@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Sql } from 'postgres';
-import { authenticate, requireClinic, requireRole } from '../auth.js';
+import { authenticate, requireClinic, requirePermission } from '../auth.js';
 import { config } from '../config.js';
 import { requestDb } from '../services/db-scope.js';
 import { writeAudit } from '../services/audit.js';
@@ -17,7 +17,8 @@ async function promoteDueOrders(db: Sql, organizationId: string): Promise<void> 
 export const processingOrderRoutes: FastifyPluginAsync = async (app) => {
   app.addHook('preHandler', authenticate);
 
-  app.get('/', async (request, reply) => {
+  // 生产订单列表：查看权限（view 或 edit），clinic_admin 默认放行。
+  app.get('/', { preHandler: requirePermission('生产订单') }, async (request, reply) => {
     const organizationId = requireClinic(request, reply); if (!organizationId) return;
     const db = await requestDb(request);
     await promoteDueOrders(db, organizationId);
@@ -32,11 +33,11 @@ export const processingOrderRoutes: FastifyPluginAsync = async (app) => {
     `;
   });
 
-    // 生产订单操作（提交/取消/暂挂）：仅管理员或医生可操作，助理无权。
-  app.post('/:id/action', { preHandler: requireRole('clinic_admin', 'doctor') }, async (request, reply) => {
+  // 生产订单操作（提交/取消/暂挂/标记人工交接完成）：需编辑权限，clinic_admin 默认放行。
+  app.post('/:id/action', { preHandler: requirePermission('生产订单', { edit: true }) }, async (request, reply) => {
     const organizationId = requireClinic(request, reply); if (!organizationId) return;
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
-    const input = z.object({ action: z.enum(['submit','cancel','suspend']), reason: z.string().trim().max(1000).optional() }).parse(request.body);
+    const input = z.object({ action: z.enum(['submit','cancel','suspend','mark_handover_done']), reason: z.string().trim().max(1000).optional(), handoverNote: z.string().trim().max(1000).optional() }).parse(request.body);
     const operator = { id: request.authUser.id, ip: request.ip };
     const db = await requestDb(request);
     await promoteDueOrders(db, organizationId);
@@ -46,13 +47,20 @@ export const processingOrderRoutes: FastifyPluginAsync = async (app) => {
     try { next = transitionProcessingOrder(order, input.action as ProcessingAction); }
     catch (error) { throw app.httpErrors.conflict(error instanceof Error ? error.message : '状态不允许'); }
     if (input.action === 'submit') {
-      // V1：暂时关闭妙应自动提交（"先测试"）。不真实外呼妙应，仅标记 submitted 并保留待对接字段。
-      // 后续启用真实对接时，在下方接入 buildOrderPayload/pushOrder，并回填 external_order_no。
-      const note = '已提交（先测试，未对接妙应）';
-      await db`UPDATE processing_orders SET status='submitted',submitted_at=now(),external_order_no=NULL,submission_error=NULL,submission_attempts=submission_attempts+1,last_submission_at=now(),miaoying_response_code='TEST',miaoying_response_message=${note} WHERE id=${id}`;
-      await db`INSERT INTO processing_order_events(processing_order_id,event_type,from_status,to_status,reason,operator_id) VALUES (${id},'submitted',${order.status},'submitted',${note},${operator.id})`;
-      await writeAudit(db, { organizationId, operatorId: operator.id, action: 'submitted', targetType: 'processing_order', targetId: id, detail: { note }, ip: operator.ip });
-      return { status: 'submitted', externalOrderNo: null, note };
+      // V1 妙应关闭：submit 统一进入 pending_handover（人工交接）。
+      // 不生成虚假 external_order_no / miaoying_response_code / miaoying_response_message。
+      const note = (input.handoverNote || input.reason || '').slice(0, 1000);
+      await db`UPDATE processing_orders SET status='pending_handover',submitted_at=now(),handover_note=${note || null} WHERE id=${id}`;
+      await db`INSERT INTO processing_order_events(processing_order_id,event_type,from_status,to_status,reason,operator_id) VALUES (${id},'handover_requested',${order.status},'pending_handover',${note || null},${operator.id})`;
+      await writeAudit(db, { organizationId, operatorId: operator.id, action: 'handover_requested', targetType: 'processing_order', targetId: id, detail: { from: order.status, note }, ip: operator.ip });
+      return { status: 'pending_handover', note };
+    }
+    if (input.action === 'mark_handover_done') {
+      const note = (input.handoverNote || input.reason || '').slice(0, 1000);
+      await db`UPDATE processing_orders SET status='handover_completed',handover_at=now(),handover_note=${note || null} WHERE id=${id}`;
+      await db`INSERT INTO processing_order_events(processing_order_id,event_type,from_status,to_status,reason,operator_id) VALUES (${id},'handover_completed',${order.status},'handover_completed',${note || null},${operator.id})`;
+      await writeAudit(db, { organizationId, operatorId: operator.id, action: 'handover_completed', targetType: 'processing_order', targetId: id, detail: { from: order.status, note }, ip: operator.ip });
+      return { status: 'handover_completed', note };
     }
     const secondReminderAt = input.action === 'suspend' && next.status === 'suspended' ? new Date(Date.now() + 2 * 60 * 60 * 1000) : null;
     await db`UPDATE processing_orders SET status=${next.status}, suspended_at=${input.action==='suspend'?new Date():null}, second_reminder_at=${secondReminderAt}, cancelled_at=${input.action==='cancel'?new Date():null}, cancel_reason=${input.action==='cancel'?(input.reason||'未填写'):null} WHERE id=${id}`;
@@ -61,8 +69,8 @@ export const processingOrderRoutes: FastifyPluginAsync = async (app) => {
     return { status: next.status, secondReminderAt };
   });
 
-  // 联系企业取消：仅管理员或医生。
-  app.post('/:id/contact-enterprise', { preHandler: requireRole('clinic_admin', 'doctor') }, async (request, reply) => {
+  // 联系企业取消：需编辑权限。
+  app.post('/:id/contact-enterprise', { preHandler: requirePermission('生产订单', { edit: true }) }, async (request, reply) => {
     const organizationId = requireClinic(request, reply); if (!organizationId) return;
     const { id } = z.object({ id: z.uuid() }).parse(request.params);
     const { reason } = z.object({ reason: z.string().trim().min(1).max(1000) }).parse(request.body);

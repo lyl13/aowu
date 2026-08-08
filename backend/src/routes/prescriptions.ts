@@ -238,13 +238,25 @@ export const prescriptionRoutes: FastifyPluginAsync = async (app) => {
         WHERE id=${row.processingOrderId}
       `;
     }
+    // 联动财务快照：作废时更新快照 status 为 VOIDED（016 触发器 allowlist 允许），并写入事件。
+    // data_quality_level 保持不变；金额列不可变。
+    const [snapshot] = await db<{ prescriptionId: string; status: string }[]>`
+      SELECT prescription_id, status FROM prescription_finance_snapshot WHERE prescription_id = ${id}
+    `;
+    if (snapshot) {
+      if (snapshot.status !== 'VOIDED') {
+        await db`UPDATE prescription_finance_snapshot SET status = 'VOIDED' WHERE prescription_id = ${id}`;
+        await db`INSERT INTO finance_snapshot_event (snapshot_id, from_status, to_status, action, reason, operator_id)
+          VALUES (${snapshot.prescriptionId}, ${snapshot.status}, 'VOIDED', 'VOIDED', ${reason}, ${operator.id})`;
+      }
+    }
     await writeAudit(db, {
       organizationId,
       operatorId: operator.id,
       action: 'void',
       targetType: 'prescription',
       targetId: id,
-      detail: { reason },
+      detail: { reason, snapshotVoided: !!snapshot, snapshotPreviousStatus: snapshot?.status ?? null },
       ip: operator.ip
     });
     return { voided: true, processingOrderCancelled: !!row.processingOrderId };

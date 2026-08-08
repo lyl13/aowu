@@ -383,7 +383,7 @@
   </dialog>
   <dialog id="processingReminderDialog">
     <div class="dialog-head"><strong>代加工处方等待确认</strong></div>
-    <div style="padding:18px;min-width:420px"><div id="processingReminderBody"></div><div class="row-actions"><button class="btn" type="button" id="cancelProcessingOrder">取消代加工</button><button class="btn soft" type="button" id="suspendProcessingOrder">暂时挂起</button><button class="btn primary" type="button" id="submitProcessingOrder">确认提交生产</button></div></div>
+      <div style="padding:18px;min-width:420px"><div id="processingReminderBody"></div><div class="row-actions"><button class="btn" type="button" id="cancelProcessingOrder">取消代加工</button><button class="btn soft" type="button" id="suspendProcessingOrder">暂时挂起</button><button class="btn primary" type="button" id="submitProcessingOrder">转入人工交接</button><button class="btn soft" type="button" id="markHandoverDoneButton">标记已人工交接</button></div></div>
   </dialog>
   <dialog id="confirmCenterDialog" class="confirm-center-dialog">
     <div class="dialog-head"><strong>请确认</strong></div>
@@ -396,6 +396,7 @@
   </dialog>
   <div id="printDocuments"></div>
   <script src="./assets/purify.min.js"></script>
+  <script src="js/handover.js"></script>
   <script>
     // 所有动态 innerHTML 在写入DOM前统一经过白名单清洗，覆盖患者、诊断、药品、地址、日志等所有动态展示。
     (function installXssGuard(){

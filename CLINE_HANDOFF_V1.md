@@ -172,9 +172,51 @@ npx vitest run     ✅  9 files / 110 tests all passed
 | `docs/_archive/**` | 历史归档，仅参考。 |
 | `backend/README.md` | 已基本同步，仍有少量历史措辞；以代码为准。 |
 
+
 ---
 
-## 六、剩余风险和待办
+## 六、第三批已完成 — 前端收口（本次 commit）
+
+### 前端改动
+
+1. **权限网格**：`hasProcessingPermission()` / `applyNavigationPermissions()` — 控制菜单与顶栏入口显隐。`clinic_admin` 默认全权；`doctor`/`assistant` 按 `permissions['生产订单']` JSONB 的 view/edit 字段。
+
+2. **状态映射**：`processingStatusLabel` 含 `pending_handover: '待人工交接'`、`handover_completed: '已人工交接'`，不显示「妙应提交成功」。
+
+3. **UI 文案**：弹窗按钮「确认提交生产」→「转入人工交接」，新增「标记已人工交接」按钮。
+
+4. **人工交接流程**：`markHandoverDoneButton` 调用 `POST /api/processing-orders/:id/action` 传 `{action:'mark_handover_done'}`，不生成妙应字段。
+
+5. **企业端兼容**：`pending_handover` / `handover_completed` 在企业端生产订单列表正常显示，不计入妙应上传统计。
+
+### 新增文件
+
+| 文件 | 用途 |
+|---|---|
+| `download-package/js/handover.js` | 前端权限、状态映射、标记人工交接按钮逻辑 |
+
+### 人工冒烟清单（8项）
+
+1. 管理员给医生授予生产订单查看/编辑权限
+2. 未授权账号看不到「待生产处方」菜单
+3. 只读账号没有操作按钮（后端 enforce 403）
+4. 订单转入人工交接（submit → `pending_handover`）
+5. 标记为已人工交接（`mark_handover_done` → `handover_completed`）
+6. 页面刷新后状态保持
+7. 页面不出现「妙应提交成功」
+8. 新状态筛选和排序正常
+
+### 验证结果
+
+```
+npm run typecheck  ✅
+npm run build      ✅
+npx vitest run     ✅  9 files / 110 tests all passed
+```
+
+---
+
+## 七、剩余风险和待办
 
 | 项 | 风险 | 状态 |
 |---|---|---|

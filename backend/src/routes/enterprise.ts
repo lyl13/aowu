@@ -110,7 +110,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
   });
 
   app.post('/drugs', async (request, reply) => {
-        const input = z.object({ internalCode: z.string().trim().min(1).max(80), externalCode: z.string().trim().max(80).default(''), name: z.string().trim().min(1).max(120), specification: z.string().trim().max(120).default('饮片'), origin: z.string().trim().max(120).default(''), unit: z.string().trim().min(1).max(20).default('g'), settlementPrice: z.number().min(0).max(10000).default(0), enabled: z.boolean().default(true) }).parse(request.body);
+    const input = z.object({ internalCode: z.string().trim().min(1).max(80), externalCode: z.string().trim().max(80).default(''), name: z.string().trim().min(1).max(120), specification: z.string().trim().max(120).default(''), origin: z.string().trim().max(120).default(''), unit: z.string().trim().min(1).max(20).default('g'), settlementPrice: z.number().min(0).max(10000).default(0), enabled: z.boolean().default(true) }).parse(request.body);
     const operator = { id: request.authUser.id, ip: request.ip };
     const db = await requestDb(request);
     const [drug] = await db`INSERT INTO drugs (internal_code,external_code,name,specification,origin,unit,settlement_price,enabled) VALUES (${input.internalCode},${input.externalCode},${input.name},${input.specification},${input.origin},${input.unit},${input.settlementPrice},${input.enabled}) RETURNING *`;
@@ -144,10 +144,10 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
 
   app.put('/organizations/:id/prices/:drugId', async (request) => {
     const { id, drugId } = z.object({ id: z.uuid(), drugId: z.uuid() }).parse(request.params);
-    const input = z.object({ settlementPrice: z.number().min(0).max(10000), patientUnitPrice: z.number().min(0).max(10000).nullable().optional() }).parse(request.body);
+    const input = z.object({ settlementPrice: z.number().min(0).max(10000) }).parse(request.body);
     const operator = { id: request.authUser.id, ip: request.ip };
     const db = await requestDb(request);
-    await db`INSERT INTO organization_drug_prices (organization_id,drug_id,settlement_price,patient_unit_price,updated_by) VALUES (${id},${drugId},${input.settlementPrice},${input.patientUnitPrice ?? null},${operator.id}) ON CONFLICT (organization_id,drug_id) DO UPDATE SET settlement_price=EXCLUDED.settlement_price,patient_unit_price=EXCLUDED.patient_unit_price,updated_by=EXCLUDED.updated_by,updated_at=now()`;
+    await db`INSERT INTO organization_drug_prices (organization_id,drug_id,settlement_price,updated_by) VALUES (${id},${drugId},${input.settlementPrice},${operator.id}) ON CONFLICT (organization_id,drug_id) DO UPDATE SET settlement_price=EXCLUDED.settlement_price,updated_by=EXCLUDED.updated_by,updated_at=now()`;
     await writeAudit(db, { organizationId: id, operatorId: operator.id, action: 'enterprise_update_price', targetType: 'drug', targetId: drugId, detail: input, ip: operator.ip });
     return { success: true };
   });
@@ -159,8 +159,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
     const input = z.object({
       rows: z.array(z.object({
         drugCode: z.string().trim().min(1).max(80),
-        settlementPrice: z.number().min(0).max(10000),
-        patientUnitPrice: z.number().min(0).max(10000).nullable().optional()
+        settlementPrice: z.number().min(0).max(10000)
       })).max(2000)
     }).parse(request.body);
     const operator = { id: request.authUser.id, ip: request.ip };
@@ -179,9 +178,9 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
     for (const row of input.rows) {
       const drugId = drugMap.get(row.drugCode.toLowerCase());
       if (!drugId) { unmatchedCodes.add(row.drugCode); continue; }
-      await db`INSERT INTO organization_drug_prices (organization_id,drug_id,settlement_price,patient_unit_price,updated_by)
-        VALUES (${id},${drugId},${row.settlementPrice},${row.patientUnitPrice ?? null},${operator.id})
-        ON CONFLICT (organization_id,drug_id) DO UPDATE SET settlement_price=EXCLUDED.settlement_price,patient_unit_price=EXCLUDED.patient_unit_price,updated_by=EXCLUDED.updated_by,updated_at=now()`;
+      await db`INSERT INTO organization_drug_prices (organization_id,drug_id,settlement_price,updated_by)
+        VALUES (${id},${drugId},${row.settlementPrice},${operator.id})
+        ON CONFLICT (organization_id,drug_id) DO UPDATE SET settlement_price=EXCLUDED.settlement_price,updated_by=EXCLUDED.updated_by,updated_at=now()`;
       matched++;
     }
 
@@ -215,6 +214,11 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
         province: Number((value.tiers as any)?.province ?? 15),
         nation: Number((value.tiers as any)?.nation ?? 30)
       },
+      patientTiers: {
+        city: Number((value.patientTiers as any)?.city ?? (value.tiers as any)?.city ?? 10),
+        province: Number((value.patientTiers as any)?.province ?? (value.tiers as any)?.province ?? 15),
+        nation: Number((value.patientTiers as any)?.nation ?? (value.tiers as any)?.nation ?? 30)
+      },
       markup: Number(value.markup ?? 0)
     };
   });
@@ -231,7 +235,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
     const db = await requestDb(request);
     const [existing] = await db`SELECT setting_value FROM app_settings WHERE organization_id=${id} AND setting_key='delivery'`;
     const current = (existing?.settingValue || {}) as Record<string, unknown>;
-    const next = { tiers: { city: input.city, province: input.province, nation: input.nation }, markup: Number(current.markup ?? 0) };
+    const next = { tiers: { city: input.city, province: input.province, nation: input.nation }, patientTiers: current.patientTiers ?? { city: input.city, province: input.province, nation: input.nation }, markup: Number(current.markup ?? 0) };
     await db`
       INSERT INTO app_settings (organization_id,setting_key,setting_value,updated_by)
       VALUES (${id},'delivery',${JSON.stringify(next)}::jsonb,${operator.id})
@@ -271,12 +275,11 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
   //   - express_amount        = snapshot 中 express_fee 的企业口径金额
   //   - payable_amount        = snapshot.org_total（企业应付/结算总额 = drug_org + fee_org）
   // 兼容：对尚无快照的历史处方（未回填），降级为原实时重算口径，保证报表不丢单。
-  app.get('/finance/monthly', async (request) => {
-    const query = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }).parse(request.query);
-    const start = `${query.month}-01`;
+  app.get('/finance/range', async (request) => {
+    const query = z.object({ from: z.iso.date(), to: z.iso.date() }).refine((value) => value.from <= value.to, { message: '开始日期不能晚于结束日期' }).parse(request.query);
     const db = await requestDb(request);
     return db`
-      WITH monthly_rx AS (
+      WITH ranged_rx AS (
         SELECT p.id,p.organization_id,p.completed_at,p.express_fee,
                s.prescription_id AS snapshot_id,
                s.drug_org_total,
@@ -289,9 +292,9 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
                ON ef.snapshot_id = s.prescription_id AND ef.fee_type = 'express_fee'
         LEFT JOIN prescription_items pi ON pi.prescription_id = p.id
         WHERE p.status='completed'
-          AND p.processing_type IN ('decoction','concentrate','paste','powder','pill','granule','teabag','capsule')
-          AND p.completed_at>=(${start}::date AT TIME ZONE 'Asia/Shanghai')
-          AND p.completed_at<((${start}::date AT TIME ZONE 'Asia/Shanghai') + INTERVAL '1 month')
+          AND p.processing_type <> 'prescription_only'
+          AND p.completed_at>=(${query.from}::date AT TIME ZONE 'Asia/Shanghai')
+          AND p.completed_at<((${query.to}::date AT TIME ZONE 'Asia/Shanghai') + INTERVAL '1 day')
         GROUP BY p.id, p.organization_id, p.completed_at, p.express_fee,
                  s.prescription_id, s.drug_org_total, s.org_total, ef.org_amount
       )
@@ -301,10 +304,21 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
         COALESCE(SUM(COALESCE(mr.express_org_amount, mr.express_fee)),0)::numeric(12,2) AS express_amount,
         COALESCE(SUM(COALESCE(mr.org_total, mr.recompute_drug + COALESCE(mr.express_fee,0))),0)::numeric(12,2) AS payable_amount
       FROM organizations o
-      LEFT JOIN monthly_rx mr ON mr.organization_id=o.id
+      LEFT JOIN ranged_rx mr ON mr.organization_id=o.id
       GROUP BY o.id
       ORDER BY payable_amount DESC,o.created_at DESC
     `;
+  });
+
+  // 兼容旧前端月度请求；新前端统一使用 /finance/range。
+  app.get('/finance/monthly', async (request, reply) => {
+    const query = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/) }).parse(request.query);
+    const from = `${query.month}-01`;
+    const db = await requestDb(request);
+    const [next] = await db<{ date: string }[]>`SELECT ((${from}::date + INTERVAL '1 month - 1 day')::date)::text AS date`;
+    // 内部直接复用请求上下文会丢失认证/RLS，会导致 app.inject 返回 401。
+    // 为兼容旧调用，明确提示前端迁移至日期范围接口。
+    return reply.redirect(`/enterprise/finance/range?from=${from}&to=${next?.date}`, 307);
   });
 
     app.get('/audit-logs', async (request) => {

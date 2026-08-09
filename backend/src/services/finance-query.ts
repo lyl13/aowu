@@ -102,6 +102,7 @@ export async function pricePrescriptionItems(
     LEFT JOIN organization_drug_prices odp
       ON odp.drug_id = d.id AND odp.organization_id = ${ctx.organizationId}
     WHERE d.id IN ${db(drugIds)} AND d.enabled = true
+      AND COALESCE(odp.hidden, false) = false
       AND (d.catalog_source='manual' OR EXISTS (SELECT 1 FROM organization_drug_availability oda WHERE oda.organization_id=${ctx.organizationId} AND oda.drug_id=d.id AND oda.available=true))
   `;
   const drugMap = new Map(drugRows.map((d) => [d.id, d]));

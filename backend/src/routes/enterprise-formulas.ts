@@ -14,7 +14,7 @@ const formulaSchema = z.object({
   items: z.array(z.object({
     drugId: z.uuid(),
     singleDoseG: z.number().positive(),
-    decoctionMethod: z.enum(['first', 'later', 'normal']).default('normal')
+    decoctionMethod: z.enum(['first', 'later', 'normal', 'package', 'separate', 'melt', 'infuse', 'crush', 'separate_pack', 'powder']).default('normal')
   })).min(1).max(200)
 });
 
@@ -37,7 +37,7 @@ export const enterpriseFormulaRoutes: FastifyPluginAsync = async (app) => {
     const ids = formulas.map((x) => String(x.id));
     const items = ids.length
       ? await db`
-          SELECT efi.*, d.name AS drug_name, d.internal_code
+          SELECT efi.*, d.name AS drug_name, d.internal_code, d.specification, d.origin
           FROM enterprise_formula_items efi
           JOIN drugs d ON d.id=efi.drug_id
           WHERE efi.formula_id IN ${db(ids)}

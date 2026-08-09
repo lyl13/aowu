@@ -23,7 +23,7 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
   app.get('/', { preHandler: authenticate }, async (request, reply) => {
     const organizationId = requireClinic(request, reply);
     if (!organizationId) return;
-    const query = z.object({ q: z.string().trim().max(100).default('') }).parse(request.query);
+    const query = z.object({ q: z.string().trim().max(100).default(''), includeHidden: z.coerce.boolean().default(false) }).parse(request.query);
     const pattern = `%${query.q}%`;
     const db = await requestDb(request);
     const multiplier = await loadPatientPriceMultiplier(db, organizationId);
@@ -41,6 +41,7 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
       FROM drugs d
       LEFT JOIN organization_drug_prices odp ON odp.drug_id=d.id AND odp.organization_id=${organizationId}
       WHERE d.enabled=true
+        AND (${query.includeHidden}=true OR COALESCE(odp.hidden, false)=false)
         AND (d.catalog_source='manual' OR EXISTS (SELECT 1 FROM organization_drug_availability oda WHERE oda.organization_id=${organizationId} AND oda.drug_id=d.id AND oda.available=true))
         AND (${query.q}='' OR d.name ILIKE ${pattern} OR d.internal_code ILIKE ${pattern})
       ORDER BY d.name
@@ -146,6 +147,11 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
         province: Number((value.tiers as any)?.province ?? 15),
         nation: Number((value.tiers as any)?.nation ?? 30)
       },
+      patientTiers: {
+        city: Number((value.patientTiers as any)?.city ?? (value.tiers as any)?.city ?? 10),
+        province: Number((value.patientTiers as any)?.province ?? (value.tiers as any)?.province ?? 15),
+        nation: Number((value.patientTiers as any)?.nation ?? (value.tiers as any)?.nation ?? 30)
+      },
       markup: Number(value.markup ?? 0)
     };
   });
@@ -153,18 +159,19 @@ export const catalogRoutes: FastifyPluginAsync = async (app) => {
   app.put('/delivery/markup', { preHandler: requireRole('clinic_admin') }, async (request, reply) => {
     const organizationId = requireClinic(request, reply);
     if (!organizationId) return;
-    const { markup } = z.object({ markup: z.number().min(0).max(10000) }).parse(request.body);
+    const input = z.object({ markup: z.number().min(0).max(10000).optional(), patientTiers: z.object({ city: z.number().min(0).max(10000), province: z.number().min(0).max(10000), nation: z.number().min(0).max(10000) }).optional() }).parse(request.body);
     const operator = { id: request.authUser.id, ip: request.ip };
     const db = await requestDb(request);
     const [existing] = await db`SELECT setting_value FROM app_settings WHERE organization_id=${organizationId} AND setting_key='delivery'`;
     const current = (existing?.settingValue || {}) as Record<string, unknown>;
-    const next = { tiers: current.tiers ?? { city: 10, province: 15, nation: 30 }, markup };
+    const tiers = current.tiers ?? { city: 10, province: 15, nation: 30 };
+    const next = { tiers, patientTiers: input.patientTiers ?? current.patientTiers ?? tiers, markup: Number(input.markup ?? current.markup ?? 0) };
     await db`
       INSERT INTO app_settings (organization_id,setting_key,setting_value,updated_by)
       VALUES (${organizationId},'delivery',${JSON.stringify(next)}::jsonb,${operator.id})
       ON CONFLICT (organization_id,setting_key) DO UPDATE SET setting_value=EXCLUDED.setting_value,updated_by=EXCLUDED.updated_by,updated_at=now()
     `;
-    await writeAudit(db, { organizationId, operatorId: operator.id, action: 'update_delivery_markup', targetType: 'setting', targetId: 'delivery', detail: { markup }, ip: operator.ip });
+    await writeAudit(db, { organizationId, operatorId: operator.id, action: 'update_delivery_markup', targetType: 'setting', targetId: 'delivery', detail: input, ip: operator.ip });
     return next;
   });
 };

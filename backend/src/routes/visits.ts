@@ -13,6 +13,26 @@ import { createFinanceSnapshot } from '../services/finance-snapshot.js';
 import { buildSnapshot } from '../services/finance-snapshot-builder.js';
 import type { Sql } from 'postgres';
 
+type DeliveryTier = 'city' | 'province' | 'nation';
+
+function deliveryTier(region: string, address: string): DeliveryTier {
+  const text = `${region} ${address}`;
+  if (/西安市|西安/.test(text)) return 'city';
+  if (/陕西省/.test(text)) return 'province';
+  return 'nation';
+}
+
+/** 快递费用由服务端按收货地及当前诊所配置计算，客户端传入金额不作为计价依据。 */
+async function resolveDeliveryFees(db: Sql, organizationId: string, region: string, address: string): Promise<{ patient: number; org: number }> {
+  const [row] = await db`SELECT setting_value FROM app_settings WHERE organization_id=${organizationId} AND setting_key='delivery'`;
+  const value = (row?.settingValue || {}) as { tiers?: Partial<Record<DeliveryTier, number>>; patientTiers?: Partial<Record<DeliveryTier, number>>; markup?: number };
+  const tier = deliveryTier(region, address);
+  const org = Number(value.tiers?.[tier] ?? (tier === 'city' ? 10 : tier === 'province' ? 15 : 30));
+  // 兼容旧版统一 markup；新版本优先读取诊所按档患者收费价。
+  const patient = Number(value.patientTiers?.[tier] ?? (org + Number(value.markup ?? 0)));
+  return { patient: roundMoney(patient), org: roundMoney(org) };
+}
+
 /** 在事务中做一次「完成接诊」幂等：命中则返回历史响应。 */
 async function idempotencyHit<T extends object>(
   transaction: Sql,
@@ -61,7 +81,8 @@ const prescriptionSchema = z.object({
   settlementMode: z.enum(['paid_confirmed','clinic_guarantee']).nullable().optional(),
   items: z.array(itemSchema).min(1).max(200)
 }).superRefine((value, context) => {
-  if (!['none', 'dispense_only', 'prescription_only'].includes(value.processingType)) {
+  // 仅抓药也要配送；仅开方和无加工方式不需要收件资料。
+  if (!['none', 'prescription_only'].includes(value.processingType)) {
     if (!value.settlementMode) context.addIssue({ code: 'custom', message: '代加工处方必须选择已收款或诊所担保', path: ['settlementMode'] });
     if (!value.receiver || !/^1\d{10}$/.test(value.receiverPhone) || !value.receiverAddress) context.addIssue({ code: 'custom', message: '代加工处方必须填写完整收件信息', path: ['receiver'] });
   }
@@ -144,7 +165,7 @@ export const visitRoutes: FastifyPluginAsync = async (app) => {
         else map.set(key, { ...item });
         return map;
       }, new Map<string, (typeof prescription.items)[number]>()).values()];
-      const requiresMiddle = !['none', 'dispense_only', 'prescription_only'].includes(prescription.processingType);
+      const requiresMiddle = !['none', 'prescription_only'].includes(prescription.processingType);
 
       let pricedItems;
       try {
@@ -166,9 +187,10 @@ export const visitRoutes: FastifyPluginAsync = async (app) => {
       }
       const noned = requiresMiddle;
       const patientProcessing = noned ? prescription.clinicProcessingFee : 0;
-      const patientExpress = noned ? prescription.expressFee : 0;
+      const delivery = noned ? await resolveDeliveryFees(tx, organizationId, prescription.receiverRegion, prescription.receiverAddress) : { patient: 0, org: 0 };
+      const patientExpress = delivery.patient;
       const orgProcessing = noned ? policy.defaultProcessingFeeOrg : 0;
-      const orgExpress = noned ? policy.defaultExpressFeeOrg : 0;
+      const orgExpress = noned ? delivery.org : 0;
 
             // 预算 head（纯内存，与 createFinanceSnapshot 内部同源同输入，金额恒等），
       // 用于 prescriptions.total_amount（须先于快照落库，因快照 FK 依赖 prescriptions 已存在）。

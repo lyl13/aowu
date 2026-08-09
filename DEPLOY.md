@@ -97,6 +97,8 @@ JWT_SECRET=请替换为强随机密文
 ACCESS_TOKEN_MINUTES=30
 # CORS：nginx 反代后同源，可保留 API 直连白名单。逗号分隔多域。
 CORS_ORIGIN=https://qindiyuan.com
+# nginx 仅从本机反代时，信任其 X-Forwarded-* 以记录真实客户端 IP 并正确限流
+TRUST_PROXY=true
 # 单进程托管静态文件：方案 B 用 nginx，这里保持 false
 SERVE_STATIC=false
 ```
@@ -106,7 +108,9 @@ SERVE_STATIC=false
 ### 初始化数据库 + 启动进程
 ```bash
 npm run db:migrate
-npm run db:seed     # 首次灌入演示数据（上线前需清理，见第八节）
+# 生产环境禁止执行 npm run db:seed（会灌入演示机构与演示账号）。
+# 正式企业管理员、诊所管理员、药品目录与价格须在 HTTPS 验收后，
+# 按 docs/生产初始化审批包.md 审批并通过受控流程创建/导入。
 pm2 start dist/src/server.js --name herbal-backend
 pm2 save
 pm2 startup         # 开机自启，按提示执行输出的命令
@@ -157,6 +161,16 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
+    # 上传文件必须交给后端鉴权读取；不要将 backend/uploads 作为 nginx 公共目录暴露。
+    location /uploads/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
     # 前端 SPA 路由回退（如需要）
     location / {
         try_files $uri $uri/ /index.html;
@@ -194,7 +208,7 @@ sudo crontab -e
 0 3 * * * /usr/local/bin/backup-herbal.sh
 ```
 
-> ⚠️ **必须做一次恢复演练**：拿一份备份在测试库还原确认可用，别等出事故才发现备份没配好。
+> ⚠️ **必须做一次恢复演练**：拿一份备份在隔离测试库还原确认可用，别等出事故才发现备份没配好。当前服务器已采用 PostgreSQL custom dump (`pg_dump -Fc`) 时，请使用 `docs/数据库备份恢复演练.md` 的 `pg_restore` 流程，不要把 custom dump 当作 SQL 文本直接执行。
 
 ---
 
@@ -215,9 +229,9 @@ sudo ufw enable
 
 ---
 
-## 九、上线前必须处理的数据清理
+## 九、生产数据初始化与演示数据处理
 
-`db:seed` 会灌入演示机构，上线前必须清掉（参考 GIT 交接文档的清理方式）：
+`db:seed` 仅限本地演示/测试环境，会灌入演示机构；生产环境禁止执行。若历史环境曾执行过，正式上线前必须清掉：
 - 机构：`demo`、`001`；企业账号 `enterprise`
 - 账号：`clinic`、`enterprise`、`123` 等
 - 对应 `audit_logs`
@@ -232,6 +246,8 @@ sudo ufw enable
 > 正式生产环境的企业账号应自建，不再经 `db:seed` 演示账号。
 
 按外键顺序删：`audit_logs` → `users` → `organizations`（可复用 `docs/_archive/handoff/GIT_交接文档_2026-08-05.md` 的事务脚本）。
+
+正式生产库为空时，不需要也不得先 seed 再清理；完成 HTTPS 验收后，使用 `docs/生产初始化审批包.md` 完成企业账号、首诊所、正式药品目录与价格的审批、线下凭据交付和受控初始化。
 
 ---
 
@@ -251,10 +267,13 @@ sudo ufw enable
 - [ ] 数据库已建且用强密码
 - [ ] 前端 `download-package` 已上传（`index.html` 已对接后端 `/api/*`）
 - [ ] 后端 `.env` 已配（HOST=127.0.0.1、新 JWT_SECRET、生产 DATABASE_URL）
-- [ ] `npm ci && npm run build && db:migrate && db:seed`
+- [ ] `npm ci && npm run build && db:migrate`（生产环境不执行 `db:seed`）
 - [ ] HTTPS 证书已申请（certbot）
 - [ ] nginx 反代配置验证 `nginx -t`
+- [ ] 已配置 `TRUST_PROXY=true`，并从浏览器验证审计日志/限流使用真实客户端 IP
+- [ ] `/uploads/` 已反代到后端；本机构可访问上传文件、其他机构访问返回 403
 - [ ] 防火墙只开 80/443
 - [ ] 数据库自动备份 + 恢复演练
-- [ ] 演示数据已清理
+- [ ] 未执行 `db:seed`；如历史执行过，演示数据已清理
+- [ ] 已按 `docs/生产初始化审批包.md` 审批并完成正式初始化
 - [ ] 全流程冒烟通过

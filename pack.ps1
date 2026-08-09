@@ -7,7 +7,7 @@ Write-Host "staging: $stage"
 Remove-Item -Force $out -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
-$exclude = @('.git','node_modules','dist','test.rar')
+$exclude = @('.git','node_modules','dist','test.rar','backups','herbal_clinic_backup_20260808.dump')
 $items = Get-ChildItem -LiteralPath $root -Force | Where-Object {
   -not ($exclude -contains $_.Name) -and
   $_.Name -ne 'pack.ps1' -and
@@ -41,6 +41,15 @@ $envFiles = Get-ChildItem -LiteralPath $stage -Recurse -Force -File | Where-Obje
 }
 foreach ($f in $envFiles) {
   Write-Host ("removing env file: " + $f.FullName)
+  Remove-Item -Force $f.FullName -ErrorAction SilentlyContinue
+}
+
+# 交付包绝不能包含数据库备份；备份可能含患者、账号或审计数据。
+$backupFiles = Get-ChildItem -LiteralPath $stage -Recurse -Force -File | Where-Object {
+  $_.Extension -eq '.dump' -or $_.Name -like '*.sql.gz'
+}
+foreach ($f in $backupFiles) {
+  Write-Host ("removing backup file: " + $f.FullName)
   Remove-Item -Force $f.FullName -ErrorAction SilentlyContinue
 }
 

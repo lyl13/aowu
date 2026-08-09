@@ -28,5 +28,8 @@ Thumbs.db
 test.rar
 *.rar
 *.zip
+*.dump
+*.sql.gz
+backups/
 tmp/
 temp/

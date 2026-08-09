@@ -40,7 +40,8 @@ const app = Fastify({ logger: config.NODE_ENV === 'development' ? { transport: {
 await app.register(sensible);
 await app.register(cookie);
 await app.register(multipart, {
-  limits: { files: 1, fileSize: 5 * 1024 * 1024, fields: 10, parts: 12 }
+  // 与 UPLOAD_MAX_MB 共用同一配置，避免中间件和路由层的限额不一致。
+  limits: { files: 1, fileSize: config.UPLOAD_MAX_MB * 1024 * 1024, fields: 10, parts: 12 }
 });
 await app.register(cors, {
   origin: config.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
@@ -153,5 +154,3 @@ process.on('SIGTERM', () => void shutdown());
 process.on('SIGINT', () => void shutdown());
 
 await app.listen({ host: config.HOST, port: config.PORT });
-
-

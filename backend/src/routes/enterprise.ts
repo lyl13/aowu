@@ -278,7 +278,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
     return db`
       WITH monthly_rx AS (
         SELECT p.id,p.organization_id,p.completed_at,p.express_fee,
-               s.id AS snapshot_id,
+               s.prescription_id AS snapshot_id,
                s.drug_org_total,
                s.org_total,
                ef.org_amount AS express_org_amount,
@@ -293,7 +293,7 @@ export const enterpriseRoutes: FastifyPluginAsync = async (app) => {
           AND p.completed_at>=(${start}::date AT TIME ZONE 'Asia/Shanghai')
           AND p.completed_at<((${start}::date AT TIME ZONE 'Asia/Shanghai') + INTERVAL '1 month')
         GROUP BY p.id, p.organization_id, p.completed_at, p.express_fee,
-                 s.id, s.drug_org_total, s.org_total, ef.org_amount
+                 s.prescription_id, s.drug_org_total, s.org_total, ef.org_amount
       )
       SELECT o.id AS organization_id,o.code AS organization_code,o.name AS organization_name,
         COUNT(mr.id)::int AS prescription_count,

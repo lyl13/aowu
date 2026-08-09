@@ -248,7 +248,7 @@
   </style>
 </head>
 <body>
-  <section class="login-page" id="loginView" hidden="">
+  <section class="login-page" id="loginView">
     <div class="login-top"><div class="login-logo">秦地源<span>中医开方系统</span></div></div>
     <div class="login-main">
       <form class="login-panel" id="loginForm">
@@ -265,7 +265,7 @@
     </div>
     <div class="login-foot">秦地源中医开方系统</div>
   </section>
-  <div class="app" id="appView">
+  <div class="app" id="appView" hidden="">
     <div class="topbar">
       <div class="top-brand"><span class="brand-mark">◒</span><div><strong>中药电子开方</strong><small>Herbal Prescription</small></div></div>
       <div class="breadcrumb"><b>开方工作台</b><span>/</span>处方模板</div>
@@ -350,6 +350,7 @@
       </div>
     </main>
   </div>
+  <input id="receiverDistrict" type="hidden" value="">
   <dialog id="jsonDialog">
     <div class="dialog-head"><strong>生产接口JSON预览</strong><button class="icon" onclick="jsonDialog.close()">关闭</button></div>
     <pre id="jsonOutput"></pre>
@@ -396,7 +397,6 @@
   </dialog>
   <div id="printDocuments"></div>
   <script src="./assets/purify.min.js"></script>
-  <script src="js/handover.js"></script>
   <script>
     // 所有动态 innerHTML 在写入DOM前统一经过白名单清洗，覆盖患者、诊断、药品、地址、日志等所有动态展示。
     (function installXssGuard(){
@@ -644,8 +644,1096 @@
           body.querySelectorAll('[data-toggle-org]').forEach(b=>b.onclick=async()=>{await apiFetch(`/enterprise/organizations/${b.dataset.toggleOrg}`,{method:'PATCH',body:JSON.stringify({enabled:b.dataset.enabled!=='true'})});toast('状态已更新');openEnterprisePage('organizations');});
         }
         if(page==='accounts'){
-          const orgs=await enterpriseOrgs(),orgId=localStorage.getItem('hp_enterprise_org')||orgs[0]?.id||'';body.innerHTML=`<div class="card"><label>选择诊所</label><select id="accountOrg">${orgs.map(o=>`<option value="${o.id}" ${o.id===orgId?'selected':''}>${o.name}（${o.code}）</option>`).join('')}</select></div><div id="accountPanel"></div>`;const draw=async()=>{const id=$('accountOrg').value;localStorage.setItem('hp_enterprise_org',id);const users=await apiFetch(`/enterprise/organizations/${id}/users`);$('accountPanel').innerHTML=`<div class="card"><h2>新增账号</h2><div class="fields"><div><label>账号</label><input id="newUserAccount"></div><div><label>姓名</label><input id="newUserName"></div><div><label>电话</label><input id="newUserPhone"></div><div><label>角色</label><select id="newUserRole"><option value="clinic_admin">诊所管理员</option><option value="doctor">医生</option><option value="assistant">助理</option></select></div><div><label>临时密码</label><input id="newUserPassword" type="password" autocomplete="new-password" placeholder="至少8位强密码"></div></div><button class="btn primary" id="createUser">新增账号</button></div><div class="card table-wrap"><table><thead><tr><th>账号</th><th>姓名</th><th>电话</th><th>角色</th><th>状态</th><th>重置密码</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td>${u.account}</td><td><input data-user-name="${u.id}" value="${u.name}"></td><td><input data-user-phone="${u.id}" value="${u.phone||''}"></td><td><select data-user-role="${u.id}"><option value="clinic_admin" ${u.role==='clinic_admin'?'selected':''}>诊所管理员</option><option value="doctor" ${u.role==='doctor'?'selected':''}>医生</option><option value="assistant" ${u.role==='assistant'?'selected':''}>助理</option></select></td><td>${u.enabled
-
+          const orgs=await enterpriseOrgs(),orgId=localStorage.getItem('hp_enterprise_org')||orgs[0]?.id||'';body.innerHTML=`<div class="card"><label>选择诊所</label><select id="accountOrg">${orgs.map(o=>`<option value="${o.id}" ${o.id===orgId?'selected':''}>${o.name}（${o.code}）</option>`).join('')}</select></div><div id="accountPanel"></div>`;const draw=async()=>{const id=$('accountOrg').value;localStorage.setItem('hp_enterprise_org',id);const users=await apiFetch(`/enterprise/organizations/${id}/users`);$('accountPanel').innerHTML=`<div class="card"><h2>新增账号</h2><div class="fields"><div><label>账号</label><input id="newUserAccount"></div><div><label>姓名</label><input id="newUserName"></div><div><label>电话</label><input id="newUserPhone"></div><div><label>角色</label><select id="newUserRole"><option value="clinic_admin">诊所管理员</option><option value="doctor">医生</option><option value="assistant">助理</option></select></div><div><label>临时密码</label><input id="newUserPassword" type="password" autocomplete="new-password" placeholder="至少8位强密码"></div></div><button class="btn primary" id="createUser">新增账号</button></div><div class="card table-wrap"><table><thead><tr><th>账号</th><th>姓名</th><th>电话</th><th>角色</th><th>状态</th><th>重置密码</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td>${u.account}</td><td><input data-user-name="${u.id}" value="${u.name}"></td><td><input data-user-phone="${u.id}" value="${u.phone||''}"></td><td><select data-user-role="${u.id}"><option value="clinic_admin" ${u.role==='clinic_admin'?'selected':''}>诊所管理员</option><option value="doctor" ${u.role==='doctor'?'selected':''}>医生</option><option value="assistant" ${u.role==='assistant'?'selected':''}>助理</option></select></td><td>${u.enabled?'启用':'停用'}</td><td><input data-user-password="${u.id}" placeholder="留空不改"></td><td><button class="btn soft" data-save-user="${u.id}">保存</button> <button class="btn" data-toggle-user="${u.id}" data-enabled="${u.enabled}">${u.enabled?'停用':'启用'}</button></td></tr>`).join('')}</tbody></table></div>`;$('createUser').onclick=async()=>{await apiFetch(`/enterprise/organizations/${id}/users`,{method:'POST',body:JSON.stringify({account:$('newUserAccount').value.trim(),name:$('newUserName').value.trim(),phone:$('newUserPhone').value.trim(),role:$('newUserRole').value,temporaryPassword:$('newUserPassword').value})});toast('账号已创建');draw();};$('accountPanel').querySelectorAll('[data-save-user]').forEach(b=>b.onclick=async()=>{const pwd=$(`accountPanel`).querySelector(`[data-user-password="${b.dataset.saveUser}"]`).value.trim(),bodyData={name:$(`accountPanel`).querySelector(`[data-user-name="${b.dataset.saveUser}"]`).value,phone:$(`accountPanel`).querySelector(`[data-user-phone="${b.dataset.saveUser}"]`).value,role:$(`accountPanel`).querySelector(`[data-user-role="${b.dataset.saveUser}"]`).value};if(pwd)bodyData.temporaryPassword=pwd;await apiFetch(`/enterprise/users/${b.dataset.saveUser}`,{method:'PATCH',body:JSON.stringify(bodyData)});toast('账号已保存');draw();});$('accountPanel').querySelectorAll('[data-toggle-user]').forEach(b=>b.onclick=async()=>{await apiFetch(`/enterprise/users/${b.dataset.toggleUser}`,{method:'PATCH',body:JSON.stringify({enabled:b.dataset.enabled!=='true'})});toast('状态已更新');draw();});};$('accountOrg').onchange=draw;await draw();
+        }
+        if(page==='drugs'){
+          const drugs=(await apiFetch('/enterprise/drugs')).map(normalizeEnterpriseDrug);body.innerHTML=`<div class="card"><h2>新增药品</h2><div class="fields"><div><label>药名</label><input id="drugName"></div><div><label>企业编码</label><input id="drugInternal"></div><div><label>中台编码</label><input id="drugExternal"></div><div><label>单位</label><input id="drugUnit" value="g"></div><div><label>规格</label><input id="drugSpec" value="饮片"></div><div><label>默认结算价</label><input id="drugSettlement" type="number" step="0.0001" value="0"></div></div><button class="btn primary" id="createDrug">新增药品</button></div><div class="card"><h2>批量导入</h2><div class="sub">可从Excel复制整张表后粘贴；列顺序：药名、企业编码、中台编码、单位、规格、默认结算价。</div><textarea id="drugImportText" placeholder="黄芪\tYP0001\tYP0001\tg\t饮片\t0.08"></textarea><button class="btn primary" id="importDrugs">导入粘贴内容</button></div><div class="card table-wrap"><table><thead><tr><th>药名</th><th>企业编码</th><th>中台编码</th><th>单位</th><th>规格</th><th>默认价</th><th>状态</th><th></th></tr></thead><tbody>${drugs.map(d=>`<tr><td><input data-drug-name="${d.id}" value="${d.name}"></td><td><input data-drug-internal="${d.id}" value="${d.internalCode}"></td><td><input data-drug-external="${d.id}" value="${d.externalCode}"></td><td><input data-drug-unit="${d.id}" value="${d.unit}"></td><td><input data-drug-spec="${d.id}" value="${d.specification}"></td><td><input data-drug-price="${d.id}" type="number" step="0.0001" value="${d.settlementPrice}"></td><td>${d.enabled?'启用':'停用'}</td><td><button class="btn soft" data-save-drug="${d.id}">保存</button> <button class="btn" data-toggle-drug="${d.id}" data-enabled="${d.enabled}">${d.enabled?'停用':'启用'}</button></td></tr>`).join('')}</tbody></table></div>`;
+          const drugPayload=()=>({name:$('drugName').value.trim(),internalCode:$('drugInternal').value.trim(),externalCode:$('drugExternal').value.trim(),unit:$('drugUnit').value.trim()||'g',specification:$('drugSpec').value.trim()||'饮片',settlementPrice:Number($('drugSettlement').value||0)});
+          $('createDrug').onclick=async()=>{await apiFetch('/enterprise/drugs',{method:'POST',body:JSON.stringify(drugPayload())});toast('药品已新增');openEnterprisePage('drugs');};
+          $('importDrugs').onclick=async()=>{let count=0;for(const r of csvRows($('drugImportText').value)){if(r.length<2)continue;await apiFetch('/enterprise/drugs',{method:'POST',body:JSON.stringify({name:r[0],internalCode:r[1],externalCode:r[2]||r[1],unit:r[3]||'g',specification:r[4]||'饮片',settlementPrice:Number(r[5]||0)})});count++;}toast(`已导入${count}味药`);openEnterprisePage('drugs');};
+          body.querySelectorAll('[data-save-drug]').forEach(b=>b.onclick=async()=>{const id=b.dataset.saveDrug;await apiFetch(`/enterprise/drugs/${id}`,{method:'PATCH',body:JSON.stringify({name:body.querySelector(`[data-drug-name="${id}"]`).value,internalCode:body.querySelector(`[data-drug-internal="${id}"]`).value,externalCode:body.querySelector(`[data-drug-external="${id}"]`).value,unit:body.querySelector(`[data-drug-unit="${id}"]`).value,specification:body.querySelector(`[data-drug-spec="${id}"]`).value,settlementPrice:Number(body.querySelector(`[data-drug-price="${id}"]`).value||0)})});toast('药品已保存');openEnterprisePage('drugs');});
+          body.querySelectorAll('[data-toggle-drug]').forEach(b=>b.onclick=async()=>{await apiFetch(`/enterprise/drugs/${b.dataset.toggleDrug}`,{method:'PATCH',body:JSON.stringify({enabled:b.dataset.enabled!=='true'})});toast('状态已更新');openEnterprisePage('drugs');});
+        }
+        if(page==='pformulas'){
+          const [formulas,drugsRaw]=await Promise.all([apiFetch('/enterprise/formulas'),apiFetch('/enterprise/drugs')]);
+          const drugs=drugsRaw.filter(d=>d.enabled!==false).map(normalizeEnterpriseDrug);
+          let editingId='',formulaRows=[];
+          const processOptions={none:'不代加工',decoction:'代煎',paste:'膏方',powder:'粉末',pill:'制丸',granule:'颗粒',teabag:'茶包',capsule:'胶囊'};
+          body.innerHTML=`<div class="card"><div class="row-actions" style="margin:0"><div><h2 style="margin:0">公共常用方</h2><div class="sub">企业维护，所有诊所可引用</div></div><button class="btn primary" id="newPublicFormula">＋ 新增公共方</button></div></div><div class="card" id="publicFormulaEditor" hidden><h2 id="publicFormulaEditorTitle">新增公共方</h2><div class="fields"><div><label>分类</label><input id="publicFormulaCategory" value="通用"></div><div><label>方名</label><input id="publicFormulaName"></div><div style="grid-column:span 2"><label>参考诊断</label><input id="publicFormulaDiagnosis"></div><div><label>加工方式</label><select id="publicFormulaProcessing">${Object.entries(processOptions).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div><div id="publicFormulaPillWrap" hidden><label>制丸类型</label><select id="publicFormulaPill"><option value="water">水丸</option><option value="honey">蜜丸</option><option value="concentrated">浓缩丸</option><option value="water_honey">水蜜丸</option></select></div></div><div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>药品</th><th>单贴剂量(g)</th><th>煎法</th><th></th></tr></thead><tbody id="publicFormulaRows"></tbody></table></div><div class="row-actions"><button class="btn soft" id="addPublicFormulaDrug">＋ 添加中药</button><div><button class="btn" id="cancelPublicFormula">取消</button> <button class="btn primary" id="savePublicFormula">保存</button></div></div></div><div class="stack" id="publicFormulaList"></div>`;
+          const normalizeItem=item=>({drugId:item.drugId||item.drug_id,drugName:item.drugName||item.drug_name||'',dose:Number(item.singleDoseG||item.single_dose_g||0),method:item.decoctionMethod||item.decoction_method||'normal'});
+          const renderRows=()=>{$('publicFormulaRows').innerHTML=formulaRows.map((row,i)=>`<tr><td><select data-pf-i="${i}" data-pf-k="drugId">${drugs.map(d=>`<option value="${d.id}" ${d.id===row.drugId?'selected':''}>${escapeText(d.name)}（${escapeText(d.internalCode||'')}）</option>`).join('')}</select></td><td><input data-pf-i="${i}" data-pf-k="dose" type="number" min="0.1" step="0.1" value="${row.dose||10}"></td><td><select data-pf-i="${i}" data-pf-k="method"><option value="normal" ${row.method==='normal'?'selected':''}>普通</option><option value="first" ${row.method==='first'?'selected':''}>先煎</option><option value="later" ${row.method==='later'?'selected':''}>后下</option></select></td><td><button class="icon" data-pf-remove="${i}">删除</button></td></tr>`).join('');$('publicFormulaRows').querySelectorAll('[data-pf-k]').forEach(el=>el.onchange=e=>{const row=formulaRows[Number(e.target.dataset.pfI)],key=e.target.dataset.pfK;row[key]=key==='dose'?Number(e.target.value):e.target.value;});$('publicFormulaRows').querySelectorAll('[data-pf-remove]').forEach(button=>button.onclick=()=>{formulaRows.splice(Number(button.dataset.pfRemove),1);renderRows();});};
+          const openEditor=formula=>{editingId=formula?.id||'';$('publicFormulaEditorTitle').textContent=formula?'编辑公共方':'新增公共方';$('publicFormulaCategory').value=formula?.category||'通用';$('publicFormulaName').value=formula?.name||'';$('publicFormulaDiagnosis').value=formula?.diagnosis||'';$('publicFormulaProcessing').value=formula?.processingType||formula?.processing_type||'none';$('publicFormulaPill').value=formula?.pillSubtype||formula?.pill_subtype||'water';$('publicFormulaPillWrap').hidden=$('publicFormulaProcessing').value!=='pill';formulaRows=(formula?.items||[]).map(normalizeItem);if(!formulaRows.length&&drugs.length)formulaRows=[{drugId:drugs[0].id,dose:10,method:'normal'}];$('publicFormulaEditor').hidden=false;renderRows();$('publicFormulaName').focus();};
+          $('publicFormulaList').innerHTML=formulas.length?formulas.map((formula,i)=>`<div class="card"><div class="row-actions" style="margin:0"><div><strong>${escapeText(formula.name)}</strong><div class="sub">${escapeText(formula.category||'通用')} · ${escapeText(formula.diagnosis||'无参考诊断')} · ${(formula.items||[]).length}味</div></div><div><button class="btn soft" data-pf-edit="${i}">编辑</button> <button class="icon" data-pf-delete="${formula.id}">删除</button></div></div></div>`).join(''):'<div class="card sub">暂无公共常用方。</div>';
+          $('newPublicFormula').onclick=()=>openEditor(null);$('cancelPublicFormula').onclick=()=>$('publicFormulaEditor').hidden=true;$('publicFormulaProcessing').onchange=()=>$('publicFormulaPillWrap').hidden=$('publicFormulaProcessing').value!=='pill';$('addPublicFormulaDrug').onclick=()=>{if(!drugs.length){toast('请先维护药品目录');return;}formulaRows.push({drugId:drugs[0].id,dose:10,method:'normal'});renderRows();};
+          body.querySelectorAll('[data-pf-edit]').forEach(button=>button.onclick=()=>openEditor(formulas[Number(button.dataset.pfEdit)]));
+          body.querySelectorAll('[data-pf-delete]').forEach(button=>button.onclick=async()=>{if(!await askConfirm('确认删除这个公共常用方吗？'))return;await apiFetch(`/enterprise/formulas/${button.dataset.pfDelete}`,{method:'DELETE'});toast('公共方已删除');openEnterprisePage('pformulas');});
+          $('savePublicFormula').onclick=async()=>{const name=$('publicFormulaName').value.trim();if(!name){toast('请填写方名');return;}if(!formulaRows.length){toast('请至少添加一味中药');return;}const processingType=$('publicFormulaProcessing').value,payload={category:$('publicFormulaCategory').value.trim()||'通用',name,diagnosis:$('publicFormulaDiagnosis').value.trim(),processingType,pillSubtype:processingType==='pill'?$('publicFormulaPill').value:null,items:formulaRows.map(row=>({drugId:row.drugId,singleDoseG:Number(row.dose),decoctionMethod:row.method||'normal'}))};await apiFetch(editingId?`/enterprise/formulas/${editingId}`:'/enterprise/formulas',{method:editingId?'PUT':'POST',body:JSON.stringify(payload)});toast(editingId?'公共方已更新':'公共方已创建');openEnterprisePage('pformulas');};
+        }
+        if(page==='prices'){
+          const orgs=await enterpriseOrgs(),orgId=localStorage.getItem('hp_enterprise_org')||orgs[0]?.id||'';body.innerHTML=`<div class="card"><label>选择诊所</label><select id="priceOrg">${orgs.map(o=>`<option value="${o.id}" ${o.id===orgId?'selected':''}>${o.name}（${o.code}）</option>`).join('')}</select></div><div id="pricePanel"></div>`;const draw=async()=>{const id=$('priceOrg').value;localStorage.setItem('hp_enterprise_org',id);const prices=await apiFetch(`/enterprise/organizations/${id}/prices`);$('pricePanel').innerHTML=`<div class="card table-wrap"><table><thead><tr><th>药品</th><th>编码</th><th>单位</th><th>企业默认价</th><th>诊所结算价</th><th>患者单价</th><th></th></tr></thead><tbody>${prices.map(p=>`<tr><td>${p.name}</td><td>${p.internalCode||p.internal_code}</td><td>${p.unit}</td><td>${Number(p.defaultSettlementPrice??p.default_settlement_price??0).toFixed(4)}</td><td><input data-clinic-price="${p.id}" type="number" step="0.0001" value="${Number(p.clinicSettlementPrice??p.clinic_settlement_price??p.defaultSettlementPrice??p.default_settlement_price??0)}"></td><td><input data-patient-price="${p.id}" type="number" step="0.0001" placeholder="可空" value="${p.patientUnitPrice??p.patient_unit_price??''}"></td><td><button class="btn soft" data-save-price="${p.id}">保存</button></td></tr>`).join('')}</tbody></table></div>`;$('pricePanel').querySelectorAll('[data-save-price]').forEach(b=>b.onclick=async()=>{await apiFetch(`/enterprise/organizations/${id}/prices/${b.dataset.savePrice}`,{method:'PUT',body:JSON.stringify({settlementPrice:Number(document.querySelector(`[data-clinic-price="${b.dataset.savePrice}"]`).value||0),patientUnitPrice:document.querySelector(`[data-patient-price="${b.dataset.savePrice}"]`).value===''?null:Number(document.querySelector(`[data-patient-price="${b.dataset.savePrice}"]`).value)})});toast('价格已保存');});};$('priceOrg').onchange=draw;await draw();
+        }
+        if(page==='workflow'){
+          const orgs=await enterpriseOrgs(),orgId=localStorage.getItem('hp_enterprise_org')||orgs[0]?.id||'';body.innerHTML=`<div class="card"><label>选择诊所</label><select id="workflowOrg">${orgs.map(o=>`<option value="${o.id}" ${o.id===orgId?'selected':''}>${o.name}（${o.code}）</option>`).join('')}</select></div><div id="workflowPanel"></div>`;const draw=async()=>{const id=$('workflowOrg').value;localStorage.setItem('hp_enterprise_org',id);const data=(await apiFetch(`/enterprise/organizations/${id}/workflow`)).value||{};$('workflowPanel').innerHTML=`<div class="card"><div class="fields"><div><label>默认快递费</label><input id="wfExpressFee" type="number" value="${data.expressFee||10}"></div><div><label>默认快递公司</label><input id="wfExpressCompany" value="${data.expressCompany||'EMS'}"></div><div><label>企业联系电话</label><input id="wfEnterprisePhone" value="${data.enterprisePhone||settings.enterprisePhone||''}"></div></div><button class="btn primary" id="saveWorkflow">保存配置</button></div>`;$('saveWorkflow').onclick=async()=>{await apiFetch(`/enterprise/organizations/${id}/workflow`,{method:'PUT',body:JSON.stringify({expressFee:Number($('wfExpressFee').value||0),expressCompany:$('wfExpressCompany').value.trim(),enterprisePhone:$('wfEnterprisePhone').value.trim()})});toast('加工配送配置已保存');};};$('workflowOrg').onchange=draw;await draw();
+        }
+        if(page==='orders'){const orders=await apiFetch('/enterprise/processing-orders');body.innerHTML=`<div class="card table-wrap"><table><thead><tr><th>诊所</th><th>处方号</th><th>患者</th><th>加工</th><th>金额</th><th>状态</th><th>错误</th></tr></thead><tbody>${orders.map(o=>{let p={};try{p=typeof o.patientSnapshot==='string'?JSON.parse(o.patientSnapshot):o.patientSnapshot||{};}catch{}return `<tr><td>${o.organizationName||o.organization_name}</td><td>${o.prescriptionNo||o.prescription_no}</td><td>${p.name||'-'}</td><td>${processingLabels[o.processingType||o.processing_type]||o.processingType||o.processing_type}</td><td>${eMoney(o.totalAmount||o.total_amount)}</td><td>${o.status}</td><td>${o.submissionError||o.submission_error||''}</td></tr>`;}).join('')}</tbody></table></div>`;}
+        if(page==='finance'){
+          const now=new Date(),defaultMonth=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`,month=localStorage.getItem('hp_finance_month')||defaultMonth;
+          body.innerHTML=`<div class="card"><div class="row-actions" style="margin:0"><div><label>自然月</label><input id="financeMonth" type="month" value="${month}"></div><button class="btn primary" id="queryFinance">查询</button></div></div><div id="financePanel"><div class="card sub">正在读取财务对账...</div></div>`;
+          const draw=async()=>{const m=$('financeMonth').value||defaultMonth;localStorage.setItem('hp_finance_month',m);const rows=await apiFetch(`/enterprise/finance/monthly?month=${encodeURIComponent(m)}`),total=rows.reduce((s,r)=>s+Number(r.payableAmount||r.payable_amount||0),0),drugTotal=rows.reduce((s,r)=>s+Number(r.drugSettlementAmount||r.drug_settlement_amount||0),0),expressTotal=rows.reduce((s,r)=>s+Number(r.expressAmount||r.express_amount||0),0);$('financePanel').innerHTML=`<div class="statistics-cards"><div class="statistics-card"><span>应付合计</span><b>${eMoney(total)}</b></div><div class="statistics-card"><span>饮片结算金额</span><b>${eMoney(drugTotal)}</b></div><div class="statistics-card"><span>快递费</span><b>${eMoney(expressTotal)}</b></div></div><div class="card table-wrap"><table><thead><tr><th>诊所</th><th>机构代码</th><th>处方数</th><th class="money">饮片结算金额</th><th class="money">快递费</th><th class="money">应付合计</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${r.organizationName||r.organization_name}</td><td>${r.organizationCode||r.organization_code}</td><td>${r.prescriptionCount||r.prescription_count||0}</td><td class="money">${eMoney(r.drugSettlementAmount||r.drug_settlement_amount)}</td><td class="money">${eMoney(r.expressAmount||r.express_amount)}</td><td class="money"><strong>${eMoney(r.payableAmount||r.payable_amount)}</strong></td></tr>`).join('')}</tbody></table></div><div class="card sub">当前应付账款按处方完成时保存的诊所结算价快照计算；旧处方若没有快照，会使用迁移时可获得的价格兜底。</div>`;};
+          $('queryFinance').onclick=draw;$('financeMonth').onchange=draw;await draw();
+        }
+        if(page==='logs'){const logs=await apiFetch('/enterprise/audit-logs');body.innerHTML=`<div class="card table-wrap"><table><thead><tr><th>时间</th><th>诊所</th><th>操作人</th><th>动作</th><th>对象</th><th>内容</th></tr></thead><tbody>${logs.map(l=>`<tr><td>${new Date(l.createdAt||l.created_at).toLocaleString()}</td><td>${l.organizationName||l.organization_name||'企业'}</td><td>${l.operatorName||l.operator_name||'-'}</td><td>${l.action}</td><td>${l.targetType||l.target_type}</td><td>${JSON.stringify(l.detail||{})}</td></tr>`).join('')}</tbody></table></div>`;}
+        if(page==='uploadStats'){
+          const now=new Date(),defaultDate=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,date=localStorage.getItem('hp_upload_date')||defaultDate;
+          body.innerHTML=`<div class="card"><div class="row-actions" style="margin:0"><div><label>日期（今日处方上传）</label><input id="uploadDate" type="date" value="${date}"></div><button class="btn primary" id="queryUpload">刷新</button></div></div><div id="uploadPanel"><div class="card sub">正在读取...</div></div>`;
+          const draw=async()=>{const d=$('uploadDate').value||defaultDate;localStorage.setItem('hp_upload_date',d);const s=await apiFetch(`/enterprise/upload-stats?date=${encodeURIComponent(d)}`);$('uploadPanel').innerHTML=`<div class="statistics-cards"><div class="statistics-card"><span>上传处方</span><b>${s.total}</b></div><div class="statistics-card"><span>成功</span><b style="color:#13765f">${s.success}</b></div><div class="statistics-card"><span>失败</span><b style="color:${s.failed>0?'#b6422f':'#13765f'}">${s.failed}</b></div></div><div class="card"><h2>失败原因（${s.failReasons.length}类）</h2>${s.failReasons.length?`<table><thead><tr><th>失败原因</th><th>次数</th></tr></thead><tbody>${s.failReasons.map(f=>`<tr><td>${escapeText(f.reason)}</td><td>${f.count}</td></tr>`).join('')}</tbody></table>`:'<div class="sub">今日暂无失败记录</div>'}</div><div class="card table-wrap"><h2>按诊所明细</h2><table><thead><tr><th>诊所</th><th>机构代码</th><th>成功</th><th>失败</th></tr></thead><tbody>${s.byOrganization.length?s.byOrganization.map(o=>`<tr><td>${escapeText(o.organizationName)}</td><td>${o.organizationCode}</td><td>${o.success}</td><td>${o.failed}</td></tr>`).join(''):'<tr><td colspan="4" class="statistics-empty">今日暂无上传记录</td></tr>'}</tbody></table></div>`;};
+          $('queryUpload').onclick=draw;$('uploadDate').onchange=draw;await draw();
+        }
+      }catch(error){body.innerHTML=`<div class="card sub">读取失败：${error.message}</div>`;}
+    }
+    document.getElementById('loginForm').addEventListener('submit',async event=>{
+      event.preventDefault();
+      const organizationCode=document.getElementById('loginOrgCode').value.trim();
+      const account=document.getElementById('loginAccount').value.trim();
+      const password=document.getElementById('loginPassword').value;
+      const submitButton=event.submitter;
+      if(!organizationCode||!account||!password){document.getElementById('loginError').textContent='请输入机构代码、账号和密码';return;}
+      document.getElementById('loginError').textContent='';
+      if(submitButton)submitButton.disabled=true;
+      try{
+        const result=await apiFetch('/auth/login',{method:'POST',body:JSON.stringify({organizationCode,account,password})});
+        authToken='';
+        localStorage.removeItem('hp_access_token');
+        await enterApp(result.user,result.mustChangePassword);
+      }catch(error){
+        document.getElementById('loginError').textContent=error.message||'登录失败';
+        return;
+      }finally{
+        if(submitButton)submitButton.disabled=false;
+      }
+    });
+    const defaultCatalog = [
+      {name:'黄芪', code:'YP0001', external:'EXT0001', price:0.08},
+      {name:'当归', code:'YP0002', external:'EXT0002', price:0.15},
+      {name:'白术', code:'YP0003', external:'EXT0003', price:0.11},
+      {name:'茯苓', code:'YP0004', external:'EXT0004', price:0.09},
+      {name:'砂仁', code:'YP0005', external:'EXT0005', price:0.20},
+      {name:'炙甘草', code:'YP0006', external:'EXT0006', price:0.07}
+    ];
+    let catalog = JSON.parse(localStorage.getItem('hp_catalog') || 'null') || defaultCatalog;
+    let settings = JSON.parse(localStorage.getItem('hp_settings') || 'null') || {clinicName:'示例中医诊所',doctorName:'张医生',multiplier:1.5,expressFee:10,secondaryPassword:'123456'};
+    if(!settings.secondaryPassword) settings.secondaryPassword='123456';
+    settings={address:'陕西省西安市',phone:'',logo:'',coolingMinutes:10,enterprisePhone:'400-000-0000',certificates:{business:'',medical:''},processingFees:{},...settings};
+    const oldPrint=settings.print||{};
+    const defaultPrintFields={
+      record:{logo:false,clinicName:true,patientName:true,sex:true,age:true,phone:true,address:true,visitNo:true,visitDate:true,department:false,feeType:false,chiefComplaint:true,presentIllness:true,medicalHistory:true,allergyHistory:true,diagnosis:true,treatment:true,advice:true,doctor:true,amount:true,printTime:true,clinicPhone:true,clinicAddress:true,footerNote:true},
+      prescription:{logo:false,clinicName:true,patientName:true,sex:true,age:true,phone:false,address:false,visitNo:true,visitDate:true,visitType:true,chiefComplaint:true,allergyHistory:true,diagnosis:true,singleDose:true,totalDose:false,totalWeight:false,drugPrice:false,drugTotal:false,processing:true,delivery:true,advice:true,doctor:true,review:false,dispensing:false,checking:false,patientSignature:false,printTime:true,footerNote:true},
+      receipt:{logo:false,clinicName:true,receiptNo:true,patientName:true,doctor:true,total:true,payable:true,paid:true,cashier:true,chargeTime:true,printTime:true,address:false,phone:false,footerNote:true}
+    };
+    settings.print={
+      defaultDocuments:{record:oldPrint.defaultDocuments?.record??oldPrint.record??false,prescription:oldPrint.defaultDocuments?.prescription??oldPrint.prescription??true,receipt:oldPrint.defaultDocuments?.receipt??oldPrint.receipt??false},
+      record:{paper:'A5',title:'门诊病历',footer:'除主诊医师特别注明外，处方仅当日有效。按卫生部规定，药房药品一经发出，不得退换。',fields:{...defaultPrintFields.record,...oldPrint.recordConfig?.fields,...oldPrint.record?.fields}},
+      prescription:{paper:'A5',title:'处方笺（饮片）',columns:2,amountMode:'none',footer:'除主诊医师特别注明外，处方仅当日有效。按卫生部规定，药房药品一经发出，不得退换。',fields:{...defaultPrintFields.prescription,...oldPrint.prescriptionConfig?.fields,...oldPrint.prescription?.fields}},
+      receipt:{paper:'80mm',title:'收费单',footer:'药品离柜，概不退换',fields:{...defaultPrintFields.receipt,...oldPrint.receiptConfig?.fields,...oldPrint.receipt?.fields}}
+    };
+    const permissionModules=['开方','患者档案','患者电话号码','历史处方','常用处方','治疗理疗','费用明细','药品患者单价','统计','倍率','诊所资料','成员管理','打印设置','操作日志','生产订单'];
+    let members=[];
+    const memberRoleToFrontend=role=>({clinic_admin:'管理员',doctor:'医生',assistant:'助理'})[role]||'次级用户';
+    const memberRoleToBackend=role=>({管理员:'clinic_admin',医生:'doctor',助理:'assistant'})[role]||'doctor';
+    const normalizeMember=u=>({id:u.id,name:u.name||'',account:u.account||'',phone:u.phone||'',role:memberRoleToFrontend(u.role),permissions:u.permissions||{},enabled:u.enabled!==false,mustChangePassword:!!u.must_change_password});
+    const memberPermissionCount=m=>Object.values(m.permissions||{}).filter(p=>p.view||p.edit).length;
+    async function loadMembersFromServer(){
+      members=(await apiFetch('/members')).map(normalizeMember);
+      return members;
+    }
+    function hasPermission(name,edit=false){if(!currentMember||currentMember.role==='管理员')return true;const legacyFormulaPermission=`常用${String.fromCharCode(26041)}`,permission=currentMember.permissions?.[name]??(name==='常用处方'?currentMember.permissions?.[legacyFormulaPermission]:undefined);return edit?!!permission?.edit:!!(permission?.view||permission?.edit);}
+    function applyNavigationPermissions(){document.querySelectorAll('nav button').forEach(button=>{const permissionName={new:'开方',processingQueue:'生产订单',patients:'患者档案',history:'历史处方',formulas:'常用处方',treatments:'治疗理疗',catalog:'药品患者单价',statistics:'统计',settings:'诊所资料'}[button.dataset.page];button.hidden=permissionName&&!hasPermission(permissionName);});}
+    function renderDoctorMenu(){
+      if(!currentMember)return;$('doctorTitle').textContent=currentMember.name;$('doctorRole').textContent=currentMember.role==='管理员'?'管理员':'次级用户';$('doctorAvatar').textContent=(currentMember.name||'医').slice(0,1);$('sideCurrentDoctor').textContent=`当前用户：${currentMember.name}`;$('sideClinicName').textContent=settings.clinicName||'示例中医诊所';
+      $('doctorDropdown').innerHTML=`<div class="doctor-dropdown-title">当前登录用户</div><div style="padding:8px 10px"><strong>${currentMember.name}</strong><small style="display:block;color:#7b8783;margin-top:3px">${currentMember.role}</small></div><hr><button type="button" class="logout-button" id="logoutButton">退出登录</button>`;
+    }
+    // 退出登录：改为容器级事件委托，即使 renderDoctorMenu 未执行/按钮被重建，退出也始终可点。
+    async function doLogout(){
+      const finish=()=>{formDirty=false;currentMember=null;authToken='';localStorage.removeItem('hp_access_token');$('doctorDropdown').hidden=true;appView.hidden=true;loginView.hidden=false;$('loginPassword').value='';$('loginError').textContent='';$('loginAccount').focus();};
+      if(formDirty&&!await askConfirm('当前接诊尚未保存，确定退出登录吗？'))return;
+      await apiFetch('/auth/logout',{method:'POST'}).catch(()=>null);
+      finish();
+    }
+    let auditLogs=JSON.parse(localStorage.getItem('hp_audit_logs')||'[]');
+    const processingPrices={decoction:18,concentrate:28,paste:80,powder:25,pill:60,teabag:30,dispense_only:0,prescription_only:0};
+    const processingLabels={decoction:'代煎',concentrate:'浓缩',paste:'膏方',powder:'粉末',pill:'制丸',teabag:'茶包',dispense_only:'仅抓药',prescription_only:'仅开方'};
+    const requiresProcessing=type=>!['none','dispense_only','prescription_only'].includes(type);
+    const chargesForDrugs=type=>type!=='prescription_only';
+    function parseDeliveryAddress(text=''){
+      const raw=String(text).replace(/[\s/]+/g,''),provinceMatch=raw.match(/(北京市|上海市|天津市|重庆市|[^省]{2,8}省|广西壮族自治区|宁夏回族自治区|新疆维吾尔自治区|西藏自治区|内蒙古自治区|香港特别行政区|澳门特别行政区)/),cityMatch=raw.match(/([^省市区县]{2,8}市)/),districtMatch=raw.match(/([^省市区县]{1,8}(?:区|县))/);
+      let province=provinceMatch?.[1]||'',city=cityMatch?.[1]||'',district=districtMatch?.[1]||'';
+      if(raw.includes('西安')){province='陕西省';city='西安市';}
+      else if(raw.includes('陕西')&&!province)province='陕西省';
+      if(['北京市','上海市','天津市','重庆市'].includes(province)&&!city)city=province;
+      return {province,city,district};
+    }
+    function deliveryRate(data={}){
+      const text=`${data.receiverProvince||''}${data.receiverCity||''}${data.region||''}${data.address||''}${data.currentAddress||''}`;
+      if(/西安市|西安/.test(text))return {amount:10,label:'市内'};
+      if(/陕西省|陕西/.test(text))return {amount:15,label:'省内市外'};
+      return {amount:30,label:'省外'};
+    }
+    function syncRegionValue(){
+      const parts=[$('receiverProvince').value.trim(),$('receiverCity').value.trim(),$('receiverDistrict').value.trim()].filter(Boolean);$('region').value=parts.join(' / ');const rate=deliveryRate({receiverProvince:parts[0],receiverCity:parts[1],region:$('region').value,address:value('address')});$('expressFee').value=rate.amount;return rate;
+    }
+    function fillRegionFromAddress(text=value('address'),force=false){
+      const parsed=parseDeliveryAddress(text);if(parsed.province&&(force||!value('receiverProvince')))$('receiverProvince').value=parsed.province;if(parsed.city&&(force||!value('receiverCity')))$('receiverCity').value=parsed.city;if(parsed.district&&(force||!value('receiverDistrict')))$('receiverDistrict').value=parsed.district;return syncRegionValue();
+    }
+    function restoreDeliveryFields(source={}){
+      const deliveryAddress=String(source.address||source.currentAddress||value('address')||'').trim();if(deliveryAddress)$('address').value=deliveryAddress;
+      if(!value('receiver'))$('receiver').value=source.patientName||value('patientName');if(!value('receiverTel'))$('receiverTel').value=source.patientTel||value('patientTel');
+      const regionText=source.region||'',parsed=parseDeliveryAddress(`${regionText}${deliveryAddress}`);$('receiverProvince').value=source.receiverProvince||parsed.province||value('receiverProvince');$('receiverCity').value=source.receiverCity||parsed.city||value('receiverCity');$('receiverDistrict').value=source.receiverDistrict||parsed.district||value('receiverDistrict');syncRegionValue();
+    }
+    Object.keys(processingLabels).forEach(type=>{if(requiresProcessing(type)&&!settings.processingFees[type])settings.processingFees[type]={patientFee:processingPrices[type]||0};});
+    const clinicProcessingDefault=type=>Number(settings.processingFees?.[type]?.patientFee??processingPrices[type]??0);
+    const dosageFieldPresets={
+      decoction:{dosesLabel:'帖数',packetsLabel:'每帖包数',specificationLabel:'包装规格',unit:'ml',doses:7,packets:2,specification:200},
+      concentrate:{dosesLabel:'帖数',packetsLabel:'每帖包数',specificationLabel:'包装规格',unit:'ml',doses:7,packets:2,specification:200},
+      paste:{dosesLabel:'服用天数',packetsLabel:'袋数',specificationLabel:'每袋规格',unit:'g',doses:30,packets:30,specification:10},
+      powder:{dosesLabel:'服用天数',packetsLabel:'袋数',specificationLabel:'每袋规格',unit:'g',doses:30,packets:30,specification:10},
+      pill:{dosesLabel:'服用天数',packetsLabel:'袋数',specificationLabel:'每袋规格',unit:'g',doses:30,packets:30,specification:10},
+      teabag:{dosesLabel:'服用天数',packetsLabel:'袋数',specificationLabel:'每袋规格',unit:'g',doses:14,packets:14,specification:15},
+      dispense_only:{dosesLabel:'帖数',packetsLabel:'包数',specificationLabel:'包装规格',unit:'g',doses:7,packets:1,specification:1},
+      prescription_only:{dosesLabel:'帖数',packetsLabel:'包数',specificationLabel:'包装规格',unit:'g',doses:7,packets:1,specification:1}
+    };
+    function refreshProcessingUsage(applyDefaults=false){
+      const type=$('processingType').value,preset=dosageFieldPresets[type]||dosageFieldPresets.decoction;
+      $('dosesLabel').textContent=preset.dosesLabel;$('packetsLabel').textContent=preset.packetsLabel;$('specificationLabel').textContent=preset.specificationLabel;$('specificationUnit').textContent=preset.unit;
+      if(applyDefaults){$('doses').value=preset.doses;$('packets').value=preset.packets;$('specification').value=preset.specification;}
+      $('secondFry').value=type==='decoction'?'1':'0';$('thick').value=type==='concentrate'?'1':'0';
+    }
+    let treatmentCatalog=JSON.parse(localStorage.getItem('hp_treatments')||'null')||[{id:'T001',name:'推拿',price:80},{id:'T002',name:'按摩',price:60},{id:'T003',name:'艾灸',price:50},{id:'T004',name:'拔罐',price:50}];
+    let selectedTreatments={};
+    let treatmentDrafts=[];
+    let multiplier = Number(settings.multiplier || 1.5);
+    let rows = [
+      {drug:catalog[0], dose:15, method:'3', craft:'0'},
+      {drug:catalog[1], dose:10, method:'3', craft:'0'},
+      {drug:catalog[4], dose:6, method:'2', craft:'0'}
+    ];
+    let prescriptions=[{name:'处方1',data:null}];
+    let currentPrescriptionIndex=0;
+    let formDirty=false;
+    let activeDraftId='';
+    let lastPrintBatch=null;
+    let lastPrintVisitData=null;
+    let viewedHistoricalPrescription=null;
+    let processingOrders=JSON.parse(localStorage.getItem('hp_processing_orders')||'[]');
+    let activeReminderOrderId=null;
+    const $ = id => document.getElementById(id);
+    const money = n => `¥${Number(n || 0).toFixed(2)}`;
+    let confirmCenterResolve=null;
+    function finishCenterConfirm(result){
+      const dialog=$('confirmCenterDialog');
+      if(dialog.open)dialog.close();
+      const resolve=confirmCenterResolve;confirmCenterResolve=null;
+      if(resolve)resolve(result);
+    }
+    function askConfirm(message){
+      const dialog=$('confirmCenterDialog');
+      if(dialog.open)finishCenterConfirm(false);
+      $('confirmCenterMessage').textContent=message;
+      dialog.showModal();
+      return new Promise(resolve=>{confirmCenterResolve=resolve;});
+    }
+    $('confirmCenterOk').onclick=()=>finishCenterConfirm(true);
+    $('confirmCenterCancel').onclick=()=>finishCenterConfirm(false);
+    $('confirmCenterDialog').addEventListener('cancel',event=>{event.preventDefault();finishCenterConfirm(false);});
+    const decoctionMethodOptions=[['3','普通'],['1','先煎'],['2','后下'],['package','包煎'],['separate','另煎'],['melt','烊化'],['infuse','冲服'],['crush','捣碎'],['separate_pack','另包'],['powder','打粉']];
+    const renderMethodOptions=value=>decoctionMethodOptions.map(([id,name])=>`<option value="${id}" ${String(value)===id?'selected':''}>${name}</option>`).join('');
+    const blankDrug=()=>({id:'',name:'',code:'',external:'',price:0,patientPrice:0,isPlaceholder:true});
+    const blankDrugRow=()=>({drug:blankDrug(),dose:'',method:'3',craft:'0'});
+    const diagnosisGroups=[
+      ['咳嗽','干咳','夜间咳嗽','咳痰','黄痰','白痰','咽干','咽痒','咽痛','咽部异物感','反复感冒','发热'],
+      ['喷嚏','流涕','清涕','黄涕','鼻塞','头痛','头晕','耳鸣','耳聋','多汗','自汗','盗汗','少汗'],
+      ['胃胀','胃痛','腹胀','腹痛','腹泻','恶心','呕吐','冒酸','反酸','嗳气','纳差','吞咽困难','便秘','便溏'],
+      ['便血','干粗便','球球便','便头干后溏','便黏','排便不爽','里急后重'],
+      ['尿频','尿急','尿痛','尿血','尿不尽','夜尿频多','眼睑水肿','下肢水肿','胸闷','胸痛','气紧','气喘'],
+      ['气短','心悸','气促','呼吸困难','失眠','嗜睡','入睡困难','多梦','眠浅','早醒'],
+      ['眼干','口干','口苦','舌红','舌质淡','苔黄','苔白/腻','牙痛','牙龈出血','口腔溃疡','月经多','月经少'],
+      ['停经','痛经','崩漏','月经不调','白带量多','白带黄','白带异味','乳房肿块','阳痿','早泄','烦躁/急躁'],
+      ['乏力','身痛','身酸','肩痛','胁痛','背痛','腰痛','颈椎痛','关节疼痛','关节僵强直','关节弹响'],
+      ['四肢无力','四肢麻木','皮疹','皮肤红斑','皮肤瘙痒'],
+      ['偶尔','1天','2天','3天','4天','5天','1周','2周','3周','1个月','2个月','3个月','半年','1年','1小时'],
+      ['2小时','3小时','4小时','5小时','6小时','7小时','8小时']
+    ];
+    const normalizeDrug=d=>({id:d.id,name:d.name,code:d.internalCode||d.internal_code||d.code,external:d.externalCode||d.external_code||d.external||'',price:Number(d.settlementPrice??d.settlement_price??d.price??0),patientPrice:(d.customPatientUnitPrice??d.custom_patient_unit_price)==null?undefined:Number(d.customPatientUnitPrice??d.custom_patient_unit_price)});
+    const normalizeTreatment=t=>({id:t.id,name:t.name||'未命名项目',unit:t.unit||'次',price:Number(t.price||0),enabled:t.enabled!==false,sortOrder:Number(t.sortOrder??t.sort_order??0),serverBacked:!!t.id&&!String(t.id).startsWith('T')});
+    const methodFromBackend=m=>m==='first'?'1':m==='later'?'2':m==='normal'?'3':m||'3';
+    const methodToBackend=m=>m==='1'?'first':m==='2'?'later':m==='3'?'normal':m;
+    const normalizeFormula=f=>({id:f.id,formulaName:f.name||f.formulaName||'未命名常用处方',diagnosis:f.diagnosis||'',processingType:f.processingType||f.processing_type||'none',pillSubtype:f.pillSubtype||f.pill_subtype||'water',doses:f.doses||'7',rows:(f.items||f.rows||[]).map(item=>{const drug=catalog.find(d=>d.id===item.drugId)||catalog.find(d=>d.id===item.drug_id)||catalog.find(d=>d.code===(item.internalCode||item.internal_code))||catalog[0];return {code:drug.code,dose:Number(item.singleDoseG||item.single_dose_g||item.dose||0),method:methodFromBackend(item.decoctionMethod||item.decoction_method||item.method),craft:'0'};})});
+    const formulaPayload=f=>({name:f.formulaName,diagnosis:f.diagnosis||'',processingType:processingLabels[f.processingType]?f.processingType:'decoction',pillSubtype:f.processingType==='pill'?f.pillSubtype||'water':null,items:(f.rows||[]).map(r=>{const drug=catalog.find(d=>d.code===r.code);if(!drug?.id)throw new Error(`药品“${drug?.name||r.code}”缺少本地ID`);return {drugId:drug.id,singleDoseG:Number(r.dose),decoctionMethod:methodToBackend(r.method)};})});
+    function reconcileRowsWithCatalog(){rows=rows.map(r=>({...r,drug:r.drug?.code?(catalog.find(d=>d.code===r.drug.code)||r.drug):blankDrug()}));}
+    async function loadCatalogFromServer(){
+      catalog=(await apiFetch('/catalog')).map(normalizeDrug);
+      localStorage.setItem('hp_catalog',JSON.stringify(catalog));
+      reconcileRowsWithCatalog();
+    }
+    async function loadTreatmentsFromServer(){
+      treatmentCatalog=(await apiFetch('/treatments')).map(normalizeTreatment);
+      localStorage.setItem('hp_treatments',JSON.stringify(treatmentCatalog));
+      selectedTreatments=Object.fromEntries(Object.entries(selectedTreatments).filter(([id])=>treatmentCatalog.some(t=>t.id===id)));
+      renderVisitTreatments();
+    }
+    async function loadFormulasFromServer(){
+      const formulas=(await apiFetch('/formulas')).map(normalizeFormula);
+      localStorage.setItem('hp_formulas',JSON.stringify(formulas));
+      return formulas;
+    }
+    async function loadClinicSettingsFromServer(){
+      const [org,allSettings]=await Promise.all([apiFetch('/organizations/current'),apiFetch('/settings')]);
+      settings.clinicName=org.name||settings.clinicName;
+      settings.address=org.address||settings.address;
+      settings.phone=org.phone||settings.phone;
+      settings.logo=org.logoUrl||org.logo_url||settings.logo;
+      settings.coolingMinutes=Number(org.coolingMinutes??org.cooling_minutes??settings.coolingMinutes);
+      if(allSettings.print?.value)settings.print={...settings.print,...allSettings.print.value};
+      if(allSettings.workflow?.value){
+        settings.expressFee=Number(allSettings.workflow.value.expressFee??settings.expressFee);
+        settings.enterprisePhone=allSettings.workflow.value.enterprisePhone||settings.enterprisePhone;
+        settings.processingFees={...settings.processingFees,...(allSettings.workflow.value.processingFees||{})};
+      }
+      localStorage.setItem('hp_settings',JSON.stringify(settings));
+    }
+    const patientUnitPrice = drug => Number.isFinite(Number(drug.patientPrice))&&drug.patientPrice!=='' ? Number(drug.patientPrice) : Number(drug.price)*multiplier;
+    const readList = key => JSON.parse(localStorage.getItem(key) || '[]');
+    const writeList = (key,value) => localStorage.setItem(key,JSON.stringify(value));
+    const normalizeUsageValue=usageValue=>{const value=String(usageValue||'煎服'),legacyMap={'1':'煎服','内服':'煎服','机煎药':'煎服','2':'外敷','外用':'外敷','贴敷':'外敷','泡酒(外)':'外敷','泡酒（外）':'外敷','泡酒':'泡饮','泡脚':'泡浴'};return legacyMap[value]||value;};
+    const usageLabel=usageValue=>{const normalized=normalizeUsageValue(usageValue);return [...$('usage').options].find(option=>option.value===normalized)?.textContent||normalized;};
+    function ensureUsageOption(usageValue,label=usageValue){
+      if(usageValue===undefined||usageValue===null||usageValue==='')return;
+      const value=normalizeUsageValue(usageValue);if([...$('usage').options].some(option=>option.value===value))return;
+      const customOption=new Option(String(label||value),value);$('usage').insertBefore(customOption,$('usage').querySelector('option[value="__custom__"]'));
+    }
+    readList('hp_custom_usage_options').forEach(item=>ensureUsageOption(`custom:${item}`,item));
+    let lastUsageValue=$('usage').value;
+    $('usage').addEventListener('focus',()=>{if($('usage').value!=='__custom__')lastUsageValue=$('usage').value;});
+    $('usage').addEventListener('change',()=>{
+      if($('usage').value==='__custom__'){$('usageCustomPanel').hidden=false;$('usageCustomInput').focus();return;}
+      lastUsageValue=$('usage').value;$('usageCustomPanel').hidden=true;
+    });
+    function closeUsageCustom(){$('usageCustomPanel').hidden=true;$('usage').value=lastUsageValue||'煎服';$('usageCustomInput').value='';}
+    $('closeUsageCustom').onclick=closeUsageCustom;
+    $('confirmUsageCustom').onclick=()=>{const label=$('usageCustomInput').value.trim();if(!label){toast('请输入自定义用法');$('usageCustomInput').focus();return;}const value=`custom:${label}`;ensureUsageOption(value,label);const saved=readList('hp_custom_usage_options');if(!saved.includes(label)){saved.push(label);writeList('hp_custom_usage_options',saved);}$('usage').value=value;lastUsageValue=value;$('usageCustomPanel').hidden=true;$('usageCustomInput').value='';formDirty=true;toast(`已选择用法：${label}`);};
+    $('usageCustomInput').onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();$('confirmUsageCustom').click();}if(event.key==='Escape')closeUsageCustom();};
+    const saveProcessingOrders=()=>writeList('hp_processing_orders',processingOrders);
+    const queueStatusLabels={cooling:'待生产',awaiting_confirm:'待确认',awaiting_confirmation:'待确认',suspended:'暂时挂起',suspended_final:'长期挂起',submitted:'已提交生产',cancelled:'已取消代加工',submit_failed:'提交失败',submission_failed:'提交失败',pending_handover:'待人工交接',handover_completed:'已人工交接'};
+    function normalizeProcessingOrder(order){
+      let patient={};try{const raw=order.patientSnapshot??order.patient_snapshot??order.prescription?.patientSnapshot??order.prescription?.patient_snapshot??order.visit?.patientSnapshot??order.visit?.patient_snapshot??{};patient=typeof raw==='string'?JSON.parse(raw||'{}'):(raw||{});}catch{patient={};}
+      const statusMap={awaiting_confirmation:'awaiting_confirm',submission_failed:'submit_failed'};
+      const patientName=order.patientName||order.patient_name||patient.name||patient.patientName||order.receiver||order.data?.patientName||'';
+      const doses=Number(order.doses??order.dose_count??order.prescription?.doses??order.data?.doses??0);
+      return {id:order.id,prescriptionBackendId:order.prescriptionId||order.prescription_id,prescriptionId:order.prescriptionNo||order.prescription_no||order.prescriptionId||order.prescription_id,patientName:patientName||'未填写患者',doses,doctorName:order.doctorName||order.doctor_name||'未指定医生',processingType:order.processingType||order.processing_type||'decoction',createdAt:order.createdAt||order.created_at||new Date().toISOString(),coolingUntil:order.coolingUntil||order.cooling_until,secondReminderAt:order.secondReminderAt||order.second_reminder_at,status:statusMap[order.status]||order.status,reminderStage:Number(order.reminderStage??order.reminder_stage??0),receiver:order.receiver||'',receiverTel:order.receiverPhone||order.receiver_phone||'',totalAmount:Number(order.totalAmount||order.total_amount||0)};
+    }
+    async function refreshProcessingStates(){
+      try{processingOrders=(await apiFetch('/processing-orders')).map(normalizeProcessingOrder);await Promise.all(processingOrders.filter(order=>order.prescriptionBackendId&&(order.patientName==='未填写患者'||!order.doses)).map(async order=>{try{const record=normalizeBackendPrescription(await apiFetch(`/prescriptions/${order.prescriptionBackendId}`));if(record.patientName)order.patientName=record.patientName;if(record.doses)order.doses=Number(record.doses);}catch{}}));saveProcessingOrders();}
+      catch(error){console.warn('processing queue refresh failed',error);}
+      updateProcessingQueueBadge();
+    }
+    function updateProcessingQueueBadge(){
+      const active=processingOrders.filter(x=>['cooling','awaiting_confirm','suspended','suspended_final','submit_failed','pending_handover'].includes(x.status)),waiting=active.filter(x=>x.status==='awaiting_confirm').length,held=active.filter(x=>['suspended','suspended_final'].includes(x.status)).length,handover=active.filter(x=>x.status==='pending_handover').length;
+      if($('queueTotalCount'))$('queueTotalCount').textContent=active.length;if($('queueNavCount')){$('queueNavCount').textContent=active.length?String(active.length):'';$('queueNavCount').hidden=!active.length;}if($('queueSummaryText'))$('queueSummaryText').textContent=active.length?`待确认 ${waiting} · 待交接 ${handover} · 挂起 ${held}`:'暂无待生产处方';
+    }
+    function showNextProcessingReminder(){
+      if($('processingReminderDialog').open)return;const order=processingOrders.find(x=>x.status==='awaiting_confirm');if(!order)return;activeReminderOrderId=order.id;$('processingReminderDialog').dataset.orderId=order.id;$('processingReminderBody').innerHTML=`<div class="card"><strong>${order.patientName} · ${processingLabels[order.processingType]||'代加工'}</strong><div class="sub" style="margin-top:8px">处方号：${order.prescriptionId}<br>开方医生：${order.doctorName}<br>${order.reminderStage===2?'这是两小时后的第二次提醒；再次挂起后将不再主动提醒。':'冷静期已经结束，请决定是否转入人工交接。'}</div></div>`;$('processingReminderDialog').showModal();
+    }
+    async function processOrderAction(action){
+      const order=processingOrders.find(x=>x.id===activeReminderOrderId);if(!order)return;
+      let reason='';
+      if(action==='cancel'){const input=prompt('请输入取消代加工原因：','患者取消');if(input===null)return;reason=input.trim()||'未填写';}
+      try{
+        await apiFetch(`/processing-orders/${order.id}/action`,{method:'POST',body:JSON.stringify({action,reason})});
+        addAudit(action==='submit'?'提交':action==='cancel'?'取消':'挂起','代加工订单',reason?`${order.prescriptionId}：${reason}`:order.prescriptionId);
+        toast(action==='submit'?'已转入人工交接':action==='cancel'?'已取消代加工':'已暂时挂起');
+      }catch(error){toast(error.message||'代加工订单操作失败');}
+      $('processingReminderDialog').close();activeReminderOrderId=null;await refreshProcessingStates();if(!$('managementView').hidden&&$('managerTitle').textContent==='待生产处方')openManager('processingQueue');setTimeout(showNextProcessingReminder,50);
+    }
+    function toast(message,center=false){
+      const el=document.createElement('div'); el.textContent=message;
+      Object.assign(el.style,{position:'fixed',right:center?'auto':'18px',bottom:center?'auto':'18px',left:center?'50%':'auto',top:center?'50%':'auto',transform:center?'translate(-50%,-50%)':'none',background:'#2f6f62',color:'white',padding:center?'16px 28px':'11px 16px',borderRadius:'9px',zIndex:9999,boxShadow:'0 8px 25px #0003',fontSize:center?'16px':'14px'});
+      document.body.appendChild(el); setTimeout(()=>el.remove(),1800);
+    }
+    function refreshSettings(){
+      multiplier=Number(settings.multiplier||1);
+      $('doctorTitle').textContent=currentMember?.name||settings.doctorName;
+      calculate();
+    }
+    function renderRows(){
+      $('drugRows').innerHTML = rows.map((r,i)=>`<div class="drug-tile">
+        <div class="drug-tile-head"><span>${i+1}</span><div class="drug-search-wrap"><input class="drug-search-input" data-drug-search="${i}" value="${r.drug?.name||''}" placeholder="输入药材名" autocomplete="off" aria-label="检索药材" aria-expanded="false"><div class="drug-suggestions" data-drug-suggestions="${i}" hidden></div></div><button class="icon no-print" data-remove="${i}" title="删除">×</button></div>
+        <div class="drug-tile-line"><label>用量<div class="unit-input"><input data-i="${i}" data-k="dose" type="number" min="0" step="0.1" value="${r.dose??''}" title="单帖剂量(g)"><span>g</span></div></label><label>煎煮方式<select data-i="${i}" data-k="method">${renderMethodOptions(r.method)}</select></label></div>
+        </div>`).join('');
+      if($('drugCountBadge'))$('drugCountBadge').textContent=`${rows.filter(r=>r.drug?.code).length}味药`;
+      document.querySelectorAll('[data-k]').forEach(el=>el.onchange=e=>{
+        const i=Number(e.target.dataset.i), k=e.target.dataset.k;rows[i][k]=e.target.value;
+        renderRows();
+      });
+      document.querySelectorAll('[data-k="dose"]').forEach(input=>input.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();const index=Number(input.dataset.i);rows[index].dose=input.value;if(!rows[index].drug?.code){toast('请先输入并确认药材名称');document.querySelector(`[data-drug-search="${index}"]`)?.focus();return;}if(Number(input.value)<=0){toast('请输入大于0的用量');input.focus();return;}if(index===rows.length-1){rows.push(blankDrugRow());renderRows();requestAnimationFrame(()=>document.querySelector(`[data-drug-search="${rows.length-1}"]`)?.focus());}else{document.querySelector(`[data-drug-search="${index+1}"]`)?.focus();}});
+      document.querySelectorAll('[data-drug-search]').forEach(input=>{
+        const index=Number(input.dataset.drugSearch),box=document.querySelector(`[data-drug-suggestions="${index}"]`);
+        const selectDrug=drug=>{if(!drug)return;rows[index].drug=drug;input.value=drug.name;box.hidden=true;input.setAttribute('aria-expanded','false');renderRows();requestAnimationFrame(()=>document.querySelector(`[data-i="${index}"][data-k="dose"]`)?.focus());};
+        const showSuggestions=()=>{
+          const query=input.value.trim().toLowerCase(),matches=catalog.filter(d=>!query||`${d.name} ${d.code} ${d.external||''}`.toLowerCase().includes(query)).slice(0,10);
+          box.innerHTML=matches.length?matches.map(d=>`<button type="button" class="drug-suggestion" data-drug-option="${d.code}"><strong>${d.name}</strong><small>${d.code}</small></button>`).join(''):'<div class="diagnosis-empty">没有匹配的药材</div>';
+          box.hidden=false;input.setAttribute('aria-expanded','true');
+          box.querySelectorAll('[data-drug-option]').forEach(button=>button.onmousedown=event=>{event.preventDefault();selectDrug(catalog.find(d=>d.code===button.dataset.drugOption));});
+        };
+        input.onfocus=showSuggestions;input.oninput=showSuggestions;input.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();const query=input.value.trim();if(!query){toast('请输入药材名称');return;}const exact=catalog.find(d=>d.name===query||d.code===query||d.external===query);if(exact){selectDrug(exact);return;}const first=box.querySelector('[data-drug-option]');if(first)first.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));else toast('没有匹配的药材');};input.onblur=()=>setTimeout(()=>{box.hidden=true;input.setAttribute('aria-expanded','false');if(input.value!==(rows[index].drug?.name||''))input.value=rows[index].drug?.name||'';},120);
+      });
+      document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{rows.splice(Number(b.dataset.remove),1);renderRows();});
+      calculate();
+    }
+    function renderVisitTreatments(){
+      const active=treatmentCatalog.filter(t=>Number(selectedTreatments[t.id]||0)>0);
+      const cards=[...active.map(t=>({kind:'active',treatment:t,qty:Number(selectedTreatments[t.id]||1)})),...treatmentDrafts.map(draft=>({kind:'draft',draft,qty:draft.qty||''}))];
+      $('visitTreatmentOptions').innerHTML=cards.map((card,index)=>{const treatment=card.treatment,name=treatment?.name||'',price=treatment?Number(treatment.price||0):'',unit=treatment?.unit||'次';return `<div class="drug-tile treatment-item active" ${treatment?`data-treatment-active-id="${treatment.id}"`:''}><div class="treatment-item-head"><span class="treatment-item-index">${index+1}</span><div class="treatment-card-search"><input class="drug-search-input" data-treatment-card-search="${index}" value="${name}" placeholder="输入理疗项目" autocomplete="off" aria-label="检索理疗项目" aria-expanded="false"><div class="drug-suggestions" data-treatment-card-suggestions="${index}" hidden></div></div><button type="button" class="icon treatment-remove no-print" data-remove-visit-treatment="${index}" title="删除项目">×</button></div><div class="drug-tile-line"><label>次数<div class="unit-input"><input data-treatment-qty="${index}" type="number" min="1" step="1" value="${card.qty}" title="次数"><span>次</span></div></label><label>单价<div class="unit-input"><input type="text" value="${price===''?'':Number(price).toFixed(2)}" readonly><span>元</span></div></label></div></div>`;}).join('');
+      const refreshBadge=()=>{const count=Object.values(selectedTreatments).filter(v=>Number(v)>0).length;if($('treatmentCountBadge'))$('treatmentCountBadge').textContent=`${count}项`;};
+      refreshBadge();
+      $('visitTreatmentOptions').querySelectorAll('[data-treatment-qty]').forEach(input=>{input.oninput=()=>{const card=cards[Number(input.dataset.treatmentQty)];if(!card)return;if(card.kind==='active')selectedTreatments[card.treatment.id]=Math.max(1,Number(input.value||1));else card.draft.qty=input.value;refreshBadge();calculate();};input.onkeydown=event=>{if(event.key!=='Enter')return;event.preventDefault();const card=cards[Number(input.dataset.treatmentQty)],qty=Number(input.value||0);if(!card||card.kind!=='active'){toast('请先确认理疗项目');return;}if(qty<=0){toast('请输入正确的次数');input.focus();return;}selectedTreatments[card.treatment.id]=qty;renderVisitTreatments();calculate();requestAnimationFrame(()=>$('addVisitTreatment').click());};});
+      $('visitTreatmentOptions').querySelectorAll('[data-remove-visit-treatment]').forEach(button=>button.onclick=()=>{const card=cards[Number(button.dataset.removeVisitTreatment)];if(!card)return;if(card.kind==='active')delete selectedTreatments[card.treatment.id];else treatmentDrafts=treatmentDrafts.filter(draft=>draft.id!==card.draft.id);renderVisitTreatments();calculate();});
+      $('visitTreatmentOptions').querySelectorAll('[data-treatment-card-search]').forEach(input=>{
+        const index=Number(input.dataset.treatmentCardSearch),card=cards[index],box=$('visitTreatmentOptions').querySelector(`[data-treatment-card-suggestions="${index}"]`),current=card?.treatment;
+        const showSuggestions=()=>{const keyword=input.value.trim().toLowerCase(),matches=treatmentCatalog.filter(t=>t.enabled!==false&&(String(t.id)===String(current?.id||'')||!Number(selectedTreatments[t.id]||0))&&(!keyword||`${t.name} ${t.unit||''}`.toLowerCase().includes(keyword))).slice(0,10);box.innerHTML=matches.length?matches.map(t=>`<button type="button" class="drug-suggestion" data-treatment-card-option="${t.id}"><strong>${t.name}</strong><small>${money(t.price)}/${t.unit||'次'}</small></button>`).join(''):'<div class="diagnosis-empty">没有匹配的理疗项目</div>';box.hidden=false;input.setAttribute('aria-expanded','true');box.querySelectorAll('[data-treatment-card-option]').forEach(button=>button.onmousedown=event=>{event.preventDefault();const next=treatmentCatalog.find(t=>String(t.id)===button.dataset.treatmentCardOption);if(!next)return;const qty=Math.max(1,Number(card?.qty||1));if(card.kind==='active')delete selectedTreatments[card.treatment.id];else treatmentDrafts=treatmentDrafts.filter(draft=>draft.id!==card.draft.id);selectedTreatments[next.id]=qty;renderVisitTreatments();calculate();requestAnimationFrame(()=>$('visitTreatmentOptions').querySelector(`[data-treatment-active-id="${next.id}"] [data-treatment-qty]`)?.focus());});};
+        input.onfocus=showSuggestions;input.oninput=showSuggestions;input.onkeydown=event=>{if(event.key==='Enter'&&!box.hidden){event.preventDefault();box.querySelector('[data-treatment-card-option]')?.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));}};input.onblur=()=>setTimeout(()=>{box.hidden=true;input.setAttribute('aria-expanded','false');if(current&&input.value!==current.name)input.value=current.name;},120);
+      });
+    }
+    $('addVisitTreatment').onclick=()=>{const blank=treatmentDrafts[0];if(blank){const index=treatmentCatalog.filter(t=>Number(selectedTreatments[t.id]||0)>0).length;$('visitTreatmentOptions').querySelector(`[data-treatment-card-search="${index}"]`)?.focus();return;}treatmentDrafts.push({id:`treatment-draft-${Date.now()}`,qty:''});renderVisitTreatments();calculate();requestAnimationFrame(()=>{const inputs=$('visitTreatmentOptions').querySelectorAll('[data-treatment-card-search]');inputs[inputs.length-1]?.focus();});};
+    const selectedDiagnosisValues=()=>$('diagnosis').value.split(/[、，,]/).map(item=>item.trim()).filter(Boolean);
+    function renderDiagnosisPicker(query=''){
+      const picker=$('diagnosisPicker'),keyword=query.trim().toLowerCase(),selected=selectedDiagnosisValues(),groups=diagnosisGroups.map(group=>group.filter(item=>!keyword||item.toLowerCase().includes(keyword))).filter(group=>group.length);
+      picker.innerHTML=groups.length?groups.map(group=>`<div class="diagnosis-group">${group.map(item=>`<button type="button" class="diagnosis-option ${selected.includes(item)?'selected':''}" aria-pressed="${selected.includes(item)}" data-diagnosis-option="${item}">${item}</button>`).join('')}</div>`).join(''):'<div class="diagnosis-empty">没有匹配选项，可继续手动输入</div>';
+      picker.hidden=false;$('diagnosis').setAttribute('aria-expanded','true');
+      picker.querySelectorAll('[data-diagnosis-option]').forEach(button=>button.onmousedown=event=>{event.preventDefault();const item=button.dataset.diagnosisOption,values=selectedDiagnosisValues(),index=values.indexOf(item);if(index>=0)values.splice(index,1);else values.push(item);$('diagnosis').value=values.join('、');formDirty=true;syncCurrentOutpatient();renderDiagnosisPicker('');});
+    }
+    $('diagnosis').addEventListener('focus',()=>renderDiagnosisPicker(''));
+    $('diagnosis').addEventListener('click',()=>renderDiagnosisPicker(''));
+    $('diagnosis').addEventListener('input',()=>renderDiagnosisPicker($('diagnosis').value.split(/[、，,]/).pop()||''));
+    document.addEventListener('click',event=>{if(!event.target.closest('.diagnosis-field')){$('diagnosisPicker').hidden=true;$('diagnosis').setAttribute('aria-expanded','false');}});
+    function calculate(){
+      const processing=$('processingType').value, processed=requiresProcessing(processing);
+      const doses=Number($('doses').value||0),shipping=syncRegionValue(),express=processed?shipping.amount:0;
+      const settlement=rows.reduce((s,r)=>s+Number(r.dose)*doses*r.drug.price,0);
+      const patient=chargesForDrugs(processing)?rows.reduce((s,r)=>s+Number(r.dose)*doses*patientUnitPrice(r.drug),0):0;
+      const enterpriseProcessing=processingPrices[processing]||0, clinicProcessing=processed?Number($('clinicProcessingFee').value||0):0;
+      const treatment=Object.entries(selectedTreatments).reduce((sum,[id,qty])=>{const item=treatmentCatalog.find(t=>t.id===id);return sum+Number(qty||0)*Number(item?.price||0);},0);
+      const total=patient+clinicProcessing+express+treatment,totalWeight=rows.reduce((s,r)=>s+Number(r.dose||0),0);
+      if($('summaryDrugFee')){const drugCount=rows.filter(row=>row.drug?.code).length,treatmentNames=Object.entries(selectedTreatments).filter(([,qty])=>Number(qty)>0).map(([id])=>treatmentCatalog.find(item=>item.id===id)?.name).filter(Boolean),doseUnit=(dosageFieldPresets[processing]?.dosesLabel==='服用天数'?'天':'帖');$('summaryDrugFee').textContent=money(patient);$('summaryTreatmentFee').textContent=money(treatment);$('summaryProcessingFee').textContent=money(clinicProcessing);$('summaryExpressFee').textContent=money(express);$('summaryTotal').textContent=money(total);$('summaryDrugMeta').textContent=drugCount?`${drugCount}味药材 · ${totalWeight}g × ${doses}${doseUnit}`:'未添加药材';$('summaryTreatmentMeta').textContent=treatmentNames.length?treatmentNames.join('、'):'未添加理疗项目';$('summaryProcessingMeta').textContent=processingLabels[processing]||'代煎';$('summaryExpressMeta').textContent=shipping.label;}
+      return {settlement,patient,clinicProcessing,express,treatment,total};
+    }
+    function value(id){ return $(id).value.trim(); }
+    function snapshot(){
+      return {
+        savedAt:new Date().toISOString(), patientName:value('patientName'), sex:$('sex').value, age:value('age'), patientTel:value('patientTel'),currentAddress:value('currentAddress'),
+        diagnosis:value('diagnosis'), medicalHistory:value('medicalHistory'), preType:'1', usage:$('usage').value, doses:$('doses').value, packets:$('packets').value,
+        specification:$('specification').value, processingType:$('processingType').value, pillSubtype:$('pillSubtype').value,
+        clinicProcessingFee:$('clinicProcessingFee').value, enterpriseProcessingFee:processingPrices[$('processingType').value]||0, expressFee:$('expressFee').value, secondFry:$('secondFry').value, thick:$('thick').value,
+        requirements:value('requirements'), treatments:{...selectedTreatments}, receiver:value('receiver'), receiverTel:value('receiverTel'), region:value('region'),receiverProvince:value('receiverProvince'),receiverCity:value('receiverCity'),receiverDistrict:value('receiverDistrict'),
+        address:value('address'), advice:value('advice'), multiplier, rows:rows.filter(r=>r.drug?.code).map(r=>({code:r.drug.code,dose:r.dose,method:r.method,craft:r.craft}))
+      };
+    }
+    function captureVisitDraft(){
+      saveCurrentPrescription();
+      return {draftVersion:1,activeIndex:currentPrescriptionIndex,selectedTreatments:{...selectedTreatments},prescriptions:prescriptions.map((p,i)=>({name:p.name||`处方${i+1}`,data:p.data||snapshot()}))};
+    }
+    function loadVisitDraftPayload(payload,draftId=''){
+      activeDraftId=draftId||payload?.draftId||'';
+      treatmentDrafts=[];
+      selectedTreatments={...(payload?.selectedTreatments||{})};
+      prescriptions=(payload?.prescriptions||[]).map((p,i)=>({name:p.name||`处方${i+1}`,data:p.data||p}));
+      if(!prescriptions.length)prescriptions=[{name:'处方1',data:null}];
+      currentPrescriptionIndex=Math.min(Number(payload?.activeIndex||0),prescriptions.length-1);
+      loadSnapshot(prescriptions[currentPrescriptionIndex].data||snapshot());
+      renderPrescriptionTabs();renderVisitTreatments();calculate();
+      toast(activeDraftId?'已载入本地草稿':'已载入草稿');
+    }
+    function loadSnapshot(s){
+      s={processingType:'decoction',pillSubtype:'water',clinicProcessingFee:String(clinicProcessingDefault('decoction')),...s};if(!processingLabels[s.processingType])s.processingType='decoction';
+      treatmentDrafts=[];
+      if(s.treatments)selectedTreatments={...s.treatments};
+      ['patientName','age','patientTel','currentAddress','diagnosis','medicalHistory','doses','packets','specification','expressFee','requirements','receiver','receiverTel','region','receiverProvince','receiverCity','receiverDistrict','address','advice','clinicProcessingFee'].forEach(id=>{if(s[id]===undefined)return;const preserveWhenEmpty=['currentAddress','receiver','receiverTel','region','receiverProvince','receiverCity','receiverDistrict','address'].includes(id);if(preserveWhenEmpty&&!String(s[id]??'').trim())return;$(id).value=s[id];});
+      ['sex','usage','secondFry','thick','processingType','pillSubtype'].forEach(id=>{if(s[id]===undefined)return;if(id==='usage'){const usageValue=normalizeUsageValue(s[id]);ensureUsageOption(usageValue);$('usage').value=usageValue;lastUsageValue=usageValue;}else $(id).value=s[id];});
+      restoreDeliveryFields(s);const processed=requiresProcessing($('processingType').value);$('processingFields').hidden=!processed;$('deliverySection').hidden=!processed;$('pillSubtypeField').hidden=$('processingType').value!=='pill';refreshProcessingUsage(false);
+      rows=(s.rows||[]).map(r=>({drug:catalog.find(d=>d.code===r.code)||catalog[0],dose:r.dose,method:r.method,craft:'0'}));
+      renderRows(); showPrescription(); renderContext('history'); window.scrollTo({top:0,behavior:'smooth'}); toast('已载入');
+    }
+    const normalizePatient=p=>({id:p.id,name:p.name||'',tel:p.phone||p.tel||'',sex:String(p.sex??'3'),age:p.age_text??p.ageText??p.age??'',currentAddress:p.current_address??p.currentAddress??'',medicalHistory:p.medical_history??p.medicalHistory??'',note:p.note||'',receiver:p.receiver||'',receiverTel:p.receiverTel||'',region:p.region||'',address:p.address||''});
+    const patientPayload=()=>({name:value('patientName'),sex:Number($('sex').value||3),ageText:value('age'),phone:value('patientTel'),currentAddress:value('currentAddress'),medicalHistory:value('medicalHistory'),note:''});
+    async function syncPatientToServer(){
+      const mobile=/^1\d{10}$/;
+      if(!value('patientName')||!mobile.test(value('patientTel')))return null;
+      const input=patientPayload();
+      const existing=await apiFetch(`/patients?q=${encodeURIComponent(input.phone)}&limit=10`);
+      const same=(existing||[]).map(normalizePatient).find(p=>p.name===input.name&&p.age===input.ageText&&p.tel===input.phone);
+      if(same){await apiFetch(`/patients/${same.id}`,{method:'PATCH',body:JSON.stringify(input)});return same.id;}
+      const created=await apiFetch('/patients',{method:'POST',body:JSON.stringify(input)});
+      return created?.patient?.id||null;
+    }
+    function savePatient(){
+      const name=value('patientName'), tel=value('patientTel'); if(!name) return;
+      const list=readList('hp_patients'), item={name,tel,sex:$('sex').value,age:value('age'),currentAddress:value('currentAddress'),medicalHistory:value('medicalHistory'),receiver:value('receiver'),receiverTel:value('receiverTel'),region:value('region'),address:value('address')};
+      const i=list.findIndex(p=>p.name===name&&p.age===item.age&&p.tel===tel); if(i>=0) list[i]={...item,note:list[i].note||''}; else list.unshift({...item,note:''}); writeList('hp_patients',list);
+      syncPatientToServer().catch(error=>toast(`患者同步失败：${error.message}`));
+    }
+    function payload(s=snapshot(),prescriptionIndex=0){
+      const id=`RX${new Date().toISOString().replace(/\D/g,'').slice(0,14)}`;
+      const doses=Number(s.doses), processed=requiresProcessing(s.processingType);
+      return {
+        clientId:'DEMO_CLIENT_ID',clientCert:'SERVER_SIDE_SECRET',orgCode:'DEMO_ORG',guideCode:`${id}-${prescriptionIndex+1}`,
+        outPreId:`${id}-${prescriptionIndex+1}`,outPreCode:`${id}-${prescriptionIndex+1}`,outHospitalName:settings.clinicName,outBranchHospitalName:'',ward:'',department:'中医科',
+        clinicCode:`CL${Date.now()}`,clinicFlag:'0',doctorName:settings.doctorName,clinicalDigs:s.diagnosis,doctorAdvice:s.advice,
+        hospitalPreSN:`${id}-${prescriptionIndex+1}`,hospitalPreId:`${id}-${prescriptionIndex+1}`,bedNo:'',preDateTime:new Date().toLocaleString('sv-SE').replace('T',' '),getDrugTime:'',preFrom:'1',
+        preType:'1',agreeName:'',specification:Number(s.specification),otherRequirements:s.requirements,
+        usage:s.usage,oriUsage:usageLabel(s.usage),dosage:`每贴${s.packets}包`,isTisane:['decoction','concentrate'].includes(s.processingType)?'1':'0',doses,
+        dosesOfPackets:Number(s.packets),herbalMedicineNum:s.rows.length,isSecondFry:s.secondFry,isThick:s.thick,
+        oriPreRemark:s.medicalHistory||'',patientName:s.patientName,printOtherName:'',sex:s.sex,age:s.age,patientTel:s.patientTel,
+        deliverType:processed?'2':'1',expressLtd:processed?'9':'1',receiver:processed?s.receiver:'',receiverTel:processed?s.receiverTel:'',receiverProvince:processed?'陕西省':'',receiverCity:processed?'西安市':'',
+        receiverCounty:processed?'莲湖区':'',receiverAddress:processed?s.address:'',imageUrl:'',crowdType:'0',controlledType:'0',
+        processingType:s.processingType,pillSubtype:s.processingType==='pill'?s.pillSubtype:'',clinicProcessingFee:Number(s.clinicProcessingFee||0),enterpriseProcessingFee:Number(s.enterpriseProcessingFee||0),
+        drugDetail:s.rows.map((r,i)=>{const drug=catalog.find(d=>d.code===r.code)||catalog[0];return {recordSeq:i+1,outDrugName:drug.name,specs:'饮片',unit:'g',outSingleDose:Number(r.dose),
+          singleDrugSum:Number(r.dose)*doses,outDecMethod:r.method,outSpecRequ:'0',isOtherPack:'0',outDes:'',
+          drugInternalCode:drug.code,outDrugCode:drug.external};})
+      };
+    }
+    function completeVisitPayload(patientId){
+      return {
+        patientId,
+        diagnosis:value('diagnosis'),
+        medicalHistory:value('medicalHistory'),
+        advice:value('advice'),
+        prescriptions:prescriptions.filter(p=>p.data?.rows?.length).map(p=>{
+          const s=p.data,processed=requiresProcessing(s.processingType);
+          return {
+            usage:usageLabel(s.usage).includes('外')?'external':'internal',
+            doses:Number(s.doses),
+            packetsPerDose:Number(s.packets||1),
+            specificationMl:Number(s.specification||200),
+            secondFry:s.secondFry==='1',
+            concentrated:s.thick==='1',
+            requirements:s.requirements||'',
+            processingType:s.processingType,
+            pillSubtype:s.processingType==='pill'?s.pillSubtype:null,
+            clinicProcessingFee:processed?Number(s.clinicProcessingFee||0):0,
+            expressFee:processed?deliveryRate(s).amount:0,
+            receiver:processed?s.receiver:'',
+            receiverPhone:processed?s.receiverTel:'',
+            receiverRegion:processed?s.region:'',
+            receiverAddress:processed?s.address:'',
+            settlementMode:processed?'clinic_guarantee':null,
+            items:s.rows.map(r=>{const drug=catalog.find(d=>d.code===r.code);if(!drug?.id)throw new Error(`药品“${drug?.name||r.code}”缺少本地ID，请刷新药品价格后重试`);return {drugId:drug.id,singleDoseG:Number(r.dose),decoctionMethod:methodToBackend(r.method)};})
+          };
+        }),
+        treatments:Object.entries(selectedTreatments).filter(([,quantity])=>Number(quantity)>0).map(([id,quantity])=>({treatmentItemId:id,quantity:Number(quantity)}))
+      };
+    }
+    function showPrescription(){
+      localStorage.setItem(pageStorageKey,'new');
+      $('prescriptionView').hidden=false; $('managementView').hidden=true;
+      document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page==='new'));
+      updateBreadcrumb('new');
+    }
+    function samePatient(record,patient){
+      return record.patientName===patient.name&&record.age===patient.age&&record.patientTel===patient.tel;
+    }
+    async function openPatientDetail(patient){
+      let backendHistory=[];
+      if(patient.id){
+        try{const detail=await apiFetch(`/patients/${patient.id}`);patient=normalizePatient(detail.patient||patient);backendHistory=detail.prescriptions||[];}
+        catch(error){toast(`读取患者详情失败：${error.message}`);}
+      }
+      $('prescriptionView').hidden=true; $('managementView').hidden=false; $('managerTitle').textContent=`患者档案 · ${patient.name}`;
+      const localHistory=readList('hp_history').filter(r=>samePatient(r,patient)&&!r.backendPrescriptionId);
+      const history=patient.id?backendHistory:localHistory;
+      const sexName={1:'男',2:'女',3:'未知'}[patient.sex]||'未知';
+      $('managerBody').innerHTML=`
+        <div class="card"><div class="row-actions"><div><h2 style="margin-bottom:6px">${patient.name}</h2><div class="sub">${sexName} · ${patient.age||'年龄未填'}</div></div><button class="btn primary" id="newForPatient">为此患者开方</button></div>
+          <div class="fields" style="margin-top:16px"><div><label>姓名</label><div>${patient.name}</div></div><div><label>年龄</label><div>${patient.age||'未填写'}</div></div><div><label>性别</label><div>${sexName}</div></div><div><label>电话号码</label><div>${patient.tel||'未填写'}</div></div><div style="grid-column:span 3"><label>现住址</label><div>${patient.currentAddress||'未填写'}</div></div><div><label>历史处方</label><button class="btn soft" id="patientHistoryBtn">查询 ${history.length} 张</button></div><div style="grid-column:span 4"><label>医生备注</label><textarea id="patientNote" placeholder="可记录患者偏好、沟通情况或其他提醒">${patient.note||''}</textarea></div></div><div class="row-actions"><span class="sub">备注仅用于诊所内部管理。</span><button class="btn primary" id="savePatientNote">保存备注</button></div>
+        </div>
+        <div class="card"><h2>历史记录</h2>${history.length?history.map((r,i)=>{const isBackend=!!patient.id,date=r.completedAt||r.completed_at||r.savedAt||r.createdAt||r.created_at,status=isBackend?(r.status==='voided'?'已作废':'已完成'):(r.status||'草稿'),processing=r.processingType||r.processing_type||'none',treatmentCount=Number(r.treatmentCount||r.treatment_count||0)||Object.values(r.treatments||{}).filter(q=>Number(q)>0).length,drugCount=Number(r.itemCount||r.item_count||0)||(r.rows||[]).length,contentText=drugCount?`${drugCount}味 · ${r.doses||1}贴`:treatmentCount?`${treatmentCount}个理疗项目`:'未录入明细';return `<div style="padding:12px 0;border-bottom:1px solid var(--line)"><div class="row-actions"><div><strong>${r.diagnosis||'未填写诊断'}</strong><div class="sub">${date?new Date(date).toLocaleString():'时间未知'} · ${contentText} · ${status}${processing!=='none'?` · ${processingLabels[processing]||processing}`:''}</div><div class="sub">${isBackend?`处方号：${r.prescriptionNo||r.prescription_no||'-'} · 医生：${r.doctorName||r.doctor_name||'-'}`:(r.rows||[]).map(x=>(catalog.find(d=>d.code===x.code)||{}).name).filter(Boolean).join('、')}</div></div><button class="btn soft" data-patient-rx="${i}">${isBackend?'查看并打印':'查看详情'}</button></div></div>`;}).join(''):'<div class="sub">暂无历史处方。</div>'}</div>`;
+      $('newForPatient').onclick=()=>{ $('patientName').value=patient.name;$('patientTel').value=patient.tel;$('sex').value=patient.sex;$('age').value=patient.age;$('currentAddress').value=patient.currentAddress||'';$('receiver').value=patient.receiver;$('receiverTel').value=patient.receiverTel;$('region').value=patient.region;$('address').value=patient.address||patient.currentAddress||'';showPrescription(); };
+      $('savePatientNote').onclick=async()=>{const list=readList('hp_patients'),item=list.find(p=>p.name===patient.name&&p.age===patient.age&&p.tel===patient.tel);patient.note=$('patientNote').value.trim();if(item)item.note=patient.note;writeList('hp_patients',list);try{if(patient.id)await apiFetch(`/patients/${patient.id}`,{method:'PATCH',body:JSON.stringify({note:patient.note})});addAudit('修改','患者备注',patient.name);toast('患者备注已保存');}catch(error){toast(`保存备注失败：${error.message}`);}};
+      $('patientHistoryBtn').onclick=()=>$('managerBody').querySelectorAll('.card')[1].scrollIntoView({behavior:'smooth'});
+      $('managerBody').querySelectorAll('[data-patient-rx]').forEach(b=>b.onclick=async()=>{const item=history[Number(b.dataset.patientRx)];if(!patient.id){openReadOnlyPrescription(item);return;}try{b.disabled=true;b.textContent='读取中...';const id=item.id||item.backendPrescriptionId;openReadOnlyPrescription(normalizeBackendPrescription(await apiFetch(`/prescriptions/${id}`)));}catch(error){toast(`读取处方详情失败：${error.message}`);}finally{b.disabled=false;b.textContent='查看并打印';}});
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+    function addAudit(action,target,detail){auditLogs.unshift({time:new Date().toISOString(),operator:settings.doctorName,action,target,detail});localStorage.setItem('hp_audit_logs',JSON.stringify(auditLogs));}
+    const printFieldLabels={
+      record:{logo:'诊所Logo',clinicName:'机构名称',patientName:'患者姓名',sex:'性别',age:'年龄',phone:'手机号',address:'现住址',visitNo:'诊号',visitDate:'就诊日期',department:'科室',feeType:'费别',chiefComplaint:'主诉',presentIllness:'现病史',medicalHistory:'既往病史',allergyHistory:'过敏史',diagnosis:'临床诊断',treatment:'处置/中药',advice:'医嘱',doctor:'医生',amount:'金额',printTime:'打印时间',clinicPhone:'机构电话',clinicAddress:'机构地址',footerNote:'页尾说明'},
+      prescription:{logo:'诊所Logo',clinicName:'机构名称',patientName:'患者姓名',sex:'性别',age:'年龄',phone:'手机号',address:'现住址',visitNo:'诊号',visitDate:'开方日期',visitType:'初/复诊',chiefComplaint:'主诉',allergyHistory:'过敏史',diagnosis:'临床诊断',singleDose:'单贴剂量',totalDose:'总剂量',totalWeight:'总重量',drugPrice:'饮片单价',drugTotal:'饮片总价',processing:'加工信息',delivery:'快递信息',advice:'医嘱',doctor:'医师签名栏',printTime:'打印时间',footerNote:'页尾说明'},
+      receipt:{logo:'诊所Logo',clinicName:'机构名称',receiptNo:'收费单号',patientName:'患者姓名',doctor:'医生',total:'合计',payable:'应付',paid:'实付',cashier:'收费员',chargeTime:'收费时间',printTime:'打印时间',address:'机构地址',phone:'机构电话',footerNote:'页尾提示'}
+    };
+    const sexText=s=>s==='1'?'男':s==='2'?'女':'未知';
+    function prescriptionFee(s){const doses=Number(s.doses||0),drug=chargesForDrugs(s.processingType)?(s.rows||[]).reduce((sum,r)=>{const d=catalog.find(x=>x.code===r.code)||catalog[0];return sum+Number(r.dose||0)*doses*patientUnitPrice(d);},0):0,processed=requiresProcessing(s.processingType),processing=processed?Number(s.clinicProcessingFee||0):0,express=processed?deliveryRate(s).amount:0,treatment=treatmentFee(s);return {drug,processing,express,treatment,total:drug+processing+express+treatment};}
+    function treatmentFee(data={}){return Object.entries(data.treatments||{}).reduce((sum,[id,qty])=>{const saved=data.treatmentPrices?.[id],item=treatmentCatalog.find(t=>t.id===id),price=Number(saved?.price??item?.price??0);return sum+Number(qty||0)*price;},0);}
+    function treatmentPrintHtml(data={}){return Object.entries(data.treatments||{}).filter(([,qty])=>Number(qty)>0).map(([id,qty])=>{const saved=data.treatmentPrices?.[id],item=treatmentCatalog.find(t=>t.id===id),name=saved?.name||item?.name||'理疗项目',price=Number(saved?.price??item?.price??0);return `<p>${name} × ${Number(qty)}　${money(price*Number(qty))}</p>`;}).join('');}
+    function renderPrintTemplate(type,data={},preview=false){
+      const c=settings.print[type],f=c.fields,date=data.savedAt?new Date(data.savedAt):new Date(),dateText=date.toLocaleDateString('zh-CN'),timeText=date.toLocaleString('zh-CN',{hour12:false});
+      const clinic=settings.clinicName||'秦地源药业',name=data.patientName||'123',sex=sexText(data.sex||'1'),age=data.age||'41岁',diagnosis=data.diagnosis||'椎-基底动脉供血不足',history=data.medicalHistory||'否认慢性疾病',address=data.currentAddress||settings.address||'陕西省西安市未央区';
+      const demoRows=preview&&!data.rows?.length?[{code:'YP0001',dose:31},{code:'YP0002',dose:34},{code:'YP0003',dose:123},{code:'YP0004',dose:42},{code:'YP0005',dose:21},{code:'YP0006',dose:12}]:(data.rows||[]),doses=Number(data.doses||7),treatmentHtml=treatmentPrintHtml(data);
+      const drugHtml=demoRows.map(r=>{const d=catalog.find(x=>x.code===r.code)||{name:'中药'};return `<span>${d.name} ${Number(r.dose||0)}g</span>`;}).join('');
+      const logo=f.logo&&settings.logo?`<img src="${settings.logo}" style="max-width:54px;max-height:28px">`:'';
+      if(type==='record')return `<div class="print-paper a5">${logo}${f.clinicName?`<h1>${clinic}</h1>`:''}<h2>${c.title}</h2><div class="print-meta">${f.patientName?`<span>姓名：${name}</span>`:''}${f.sex?`<span>${sex}</span>`:''}${f.age?`<span>${age}</span>`:''}${f.visitNo?'<span>诊号：00000003</span>':''}${f.visitDate?`<span>日期：${dateText}</span>`:''}${f.department?'<span>科室：中医科</span>':''}${f.feeType?'<span>费别：自费</span>':''}${f.phone?`<span>手机：${data.patientTel||'13800000000'}</span>`:''}</div><div class="print-rule"></div>${f.chiefComplaint?'<p><b>主　诉：</b>头晕</p>':''}${f.presentIllness?'<p><b>现病史：</b>精神可，食欲不振</p>':''}${f.medicalHistory?`<p><b>既往史：</b>${history}</p>`:''}${f.allergyHistory?'<p><b>过敏史：</b>无</p>':''}${f.diagnosis?`<p><b>诊　断：</b>${diagnosis}</p>`:''}${f.treatment?`<p><b>处　置：</b></p>${drugHtml?`<div class="print-drugs">${drugHtml}</div><p>共 ${doses} 剂，煎服，1日1剂，1日3次，每次150ml</p>`:''}${treatmentHtml||(!drugHtml?'<p>未开饮片处方</p>':'')}`:''}${f.advice?`<div class="print-dash"></div><p><b>医嘱：</b>${data.advice||'多喝水，保持身体充足水分'}</p>`:''}<div class="print-footer">${f.doctor?`医生：${settings.doctorName}`:''} ${f.amount?`<span style="margin-left:35px">金额：${money(prescriptionFee(data).total)}</span>`:''} ${f.printTime?`<span style="float:right">打印时间：${timeText}</span>`:''}${f.footerNote?`<p style="font-size:8px;margin-top:7px">${c.footer}</p>`:''}${f.clinicPhone?`<span style="float:right">电话：${settings.phone||''}</span>`:''}${f.clinicAddress?`<p style="text-align:right">地址：${settings.address||''}</p>`:''}</div></div>`;
+      if(type==='prescription'){
+        const fee=prescriptionFee({...data,rows:demoRows,doses}),amount=c.amountMode==='drug'?fee.drug:c.amountMode==='visit'?fee.total:null;
+        return `<div class="print-paper a5">${logo}${f.clinicName?`<h1>${clinic}</h1>`:''}<h2>${c.title}</h2><div class="print-meta">${f.patientName?`<span>姓名：${name}</span>`:''}${f.sex?`<span>${sex}</span>`:''}${f.age?`<span>${age}</span>`:''}${f.visitNo?'<span>诊号：00000003</span>':''}${f.visitDate?`<span>日期：${dateText}</span>`:''}${f.visitType?'<span>初诊：初诊</span>':''}${f.phone?`<span>手机：${data.patientTel||''}</span>`:''}</div><div class="print-rule"></div>${f.chiefComplaint?'<p>主诉：头晕</p>':''}${f.allergyHistory?'<p>过敏史：无</p>':''}${f.diagnosis?`<p>诊断：${diagnosis}</p>`:''}${f.address?`<p>地址：${address}</p>`:''}<div class="print-dash"></div><b>Rp.</b><div class="print-drugs" style="grid-template-columns:repeat(${c.columns||2},1fr)">${drugHtml}</div><p>用法：共 ${doses} 剂，煎服，1日1剂，1日3次，每次150ml</p>${f.processing&&data.processingType?`<p>方式：${processingLabels[data.processingType]||'代煎'}</p>`:''}${f.delivery&&requiresProcessing(data.processingType)?`<p>快递：${data.receiver||name}　${data.receiverTel||data.patientTel||''}　${data.address||address}</p>`:''}${f.advice?`<p>医嘱：${data.advice||''}</p>`:''}<div class="print-footer">${f.doctor?'医师签名：________':''}${amount!==null?`<p>金额：${money(amount)}</p>`:''}${f.footerNote?`<p style="font-size:8px">${c.footer}</p>`:''}${f.printTime?`<p style="font-size:8px">打印时间：${timeText}</p>`:''}</div></div>`;
+      }
+      const fee=prescriptionFee({...data,rows:demoRows,doses}),total=preview?1728.06:fee.total;
+      return `<div class="print-paper receipt">${logo}${f.clinicName?`<h1>${clinic}</h1>`:''}${f.receiptNo?'<p class="center">40008009</p>':''}<h2>${c.title}</h2>${f.patientName?`<p>姓　名：${name}</p>`:''}${f.doctor?`<p>医　生：${settings.doctorName}</p>`:''}${treatmentHtml?`<div class="print-dash"></div>${treatmentHtml}`:''}<div class="print-dash"></div>${f.total?`<p>合计：${Number(total).toFixed(2)}</p>`:''}<div class="print-dash"></div>${f.payable?`<p>应付：${Number(total).toFixed(2)}</p>`:''}${f.paid?`<p>实付：支付宝${Number(total).toFixed(2)}</p>`:''}<div class="print-dash"></div>${f.cashier?'<p>收费员：田长书</p>':''}${f.chargeTime?`<p>收费时间：${timeText}</p>`:''}${f.printTime?`<p>打印时间：${timeText}</p>`:''}${f.phone&&settings.phone?`<p>电话：${settings.phone}</p>`:''}${f.address&&settings.address?`<p>地址：${settings.address}</p>`:''}${f.footerNote?`<div class="print-footer center">${c.footer}</div>`:''}</div>`;
+    }
+    function buildPrintDocuments(type,batch=lastPrintBatch||prescriptions.map(p=>p.data||snapshot())){
+      const target=$('printDocuments'),s=batch[0]||lastPrintVisitData||snapshot(),parts=[];
+      if(type==='record')parts.push(`<section class="print-sheet">${renderPrintTemplate('record',s)}</section>`);
+      if(type==='prescription')batch.forEach(data=>parts.push(`<section class="print-sheet">${renderPrintTemplate('prescription',data)}</section>`));
+      if(type==='receipt')parts.push(`<section class="print-sheet receipt-sheet">${renderPrintTemplate('receipt',s)}</section>`);
+      target.innerHTML=parts.join('');return parts.length>0;
+    }
+    function normalizeBackendPrescription(p){
+      let patient={};
+      const patientRaw=p.patientSnapshot??p.patient_snapshot??p.patient??p.visit?.patientSnapshot??p.visit?.patient_snapshot??p.visit?.patient;
+      try{patient=typeof patientRaw==='string'?JSON.parse(patientRaw||'{}'):(patientRaw||{});}catch{patient={};}
+      const treatments={},treatmentPrices={};
+      (p.treatments||[]).forEach(item=>{const id=item.treatmentItemId||item.treatment_item_id||item.id||item.treatmentNameSnapshot||item.treatment_name_snapshot,name=item.treatmentNameSnapshot||item.treatment_name_snapshot||'理疗项目',qty=Number(item.quantity||0),price=Number(item.unitPrice||item.unit_price||0);if(qty>0){treatments[id]=qty;treatmentPrices[id]={name,price};}});
+      return {
+        backendPrescriptionId:p.id,prescriptionId:p.prescriptionNo||p.prescription_no||p.id,status:p.status==='completed'?'已完成':p.status==='voided'?'作废':'草稿',
+        savedAt:p.completedAt||p.completed_at||p.createdAt||p.created_at||new Date().toISOString(),patientName:patient.name||patient.patientName||p.patientName||p.patient_name||p.receiver||'',sex:String(patient.sex||p.sex||'3'),age:patient.ageText||patient.age_text||p.ageText||p.age_text||'',patientTel:patient.phone||patient.tel||p.patientTel||p.patient_tel||'',currentAddress:patient.currentAddress||patient.current_address||p.currentAddress||p.current_address||'',
+        diagnosis:p.diagnosis||'',medicalHistory:p.medicalHistory||p.medical_history||'',doctorName:p.doctorName||p.doctor_name||'',usage:p.usage==='external'?'2':'1',
+        doses:String(p.doses||1),packets:String(p.packetsPerDose||p.packets_per_dose||1),specification:String(p.specificationMl||p.specification_ml||200),
+        processingType:p.processingType||p.processing_type||'none',clinicProcessingFee:String(p.clinicProcessingFee||p.clinic_processing_fee||0),expressFee:String(p.expressFee||p.express_fee||settings.expressFee||0),
+        receiver:p.receiver||'',receiverTel:p.receiverPhone||p.receiver_phone||'',region:p.receiverRegion||p.receiver_region||'',address:p.receiverAddress||p.receiver_address||'',advice:p.advice||'',requirements:p.requirements||'',
+        rows:(p.items||[]).map(item=>{const drug=catalog.find(d=>d.id===(item.drugId||item.drug_id))||catalog.find(d=>d.code===(item.drugCodeSnapshot||item.drug_code_snapshot))||catalog.find(d=>d.name===(item.drugNameSnapshot||item.drug_name_snapshot))||catalog[0];const method=item.decoctionMethod||item.decoction_method;return {code:drug.code,dose:Number(item.singleDoseG||item.single_dose_g||0),method:methodFromBackend(method),craft:'0'};}),
+        rowPrices:Object.fromEntries((p.items||[]).map(item=>{const drug=catalog.find(d=>d.id===(item.drugId||item.drug_id))||catalog.find(d=>d.code===(item.drugCodeSnapshot||item.drug_code_snapshot))||catalog[0];return [drug.code,Number(item.patientUnitPrice||item.patient_unit_price||patientUnitPrice(drug))];})),
+        treatments,treatmentPrices,totalAmount:Number(p.totalAmount||p.total_amount||0),itemCount:Number(p.itemCount||p.item_count||0),treatmentCount:Number(p.treatmentCount||p.treatment_count||0)
+      };
+    }
+    function normalizeBackendDraft(d){
+      const payload=d.payload||{};
+      const first=(payload.prescriptions||[])[0]?.data||payload.prescriptions?.[0]||{};
+      return {backendDraftId:d.id,status:'草稿',savedAt:d.updatedAt||d.updated_at||d.createdAt||d.created_at||new Date().toISOString(),patientName:d.patientName||d.patient_name||first.patientName||'',patientTel:d.patientPhone||d.patient_phone||first.patientTel||'',diagnosis:d.diagnosis||first.diagnosis||'',doctorName:d.doctorName||d.doctor_name||'',payload,itemCount:(payload.prescriptions||[]).reduce((sum,p)=>sum+((p.data||p).rows||[]).length,0),treatmentCount:Object.values(payload.selectedTreatments||first.treatments||{}).filter(q=>Number(q)>0).length};
+    }
+    function safeFileName(text){
+      return String(text||'').trim().replace(/[\\/:*?"<>|]/g,'').replace(/\s+/g,'_').slice(0,80)||'未命名';
+    }
+    function printFileName(types,batch=[]){
+      const labels={record:'门诊病历',prescription:'处方',receipt:'收费单'},first=batch[0]||lastPrintVisitData||{},patient=safeFileName(first.patientName||'患者'),date=new Date(first.savedAt||Date.now()).toISOString().slice(0,10),rxNo=first.prescriptionId?`_${safeFileName(first.prescriptionId)}`:'';
+      return `${patient}_${types.map(t=>labels[t]||t).join('+')}${rxNo}_${date}`;
+    }
+    function setPrintPage(type){
+      const paper=settings.print[type]?.paper||'A5';
+      const size=paper==='A4'?'A4 portrait':paper==='A5'?'A5 portrait':paper==='58mm'?'58mm auto':'80mm auto';
+      $('printPageStyle').textContent=`@page{size:${size};margin:0}`;
+    }
+    function runPrintWithTitle(fileName,type='prescription'){
+      return new Promise(resolve=>{
+      setPrintPage(type);
+      const oldTitle=document.title,restore=()=>{document.title=oldTitle;window.removeEventListener('afterprint',restore);resolve();};
+      document.title=fileName;
+      setTimeout(()=>{window.addEventListener('afterprint',restore,{once:true});window.print();setTimeout(restore,120000);},50);
+      });
+    }
+    function openPrintChoice(useDefaults=false){
+      if(useDefaults)document.querySelectorAll('[data-print-choice]').forEach(input=>{input.checked=!!settings.print.defaultDocuments[input.dataset.printChoice];});
+      if(lastPrintBatch&&lastPrintBatch.length===0){
+        document.querySelector('[data-print-choice="prescription"]').checked=false;
+        document.querySelector('[data-print-choice="record"]').checked=true;
+        document.querySelector('[data-print-choice="receipt"]').checked=true;
+      }
+      $('printChoiceDialog').showModal();
+    }
+    async function printDocument(type){
+      saveCurrentPrescription();const batch=lastPrintBatch||prescriptions.map(p=>p.data||snapshot());if(!buildPrintDocuments(type,batch))return;
+      $('printChoiceDialog').close();await runPrintWithTitle(printFileName([type],batch),type);
+    }
+    async function printDocuments(types){
+      saveCurrentPrescription();const batch=lastPrintBatch||prescriptions.map(p=>p.data||snapshot());
+      if(!types.length){toast('请选择要打印的文件');return;}
+      $('printChoiceDialog').close();
+      for(const type of types){
+        if(!buildPrintDocuments(type,batch))continue;
+        toast(`请保存：${printFileName([type],batch)}`);
+        await runPrintWithTitle(printFileName([type],batch),type);
+      }
+    }
+    function printHistoricalPrescriptionWithoutPrice(){
+      if(!viewedHistoricalPrescription)return;const oldMode=settings.print.prescription.amountMode;settings.print.prescription.amountMode='none';buildPrintDocuments('prescription',[viewedHistoricalPrescription]);settings.print.prescription.amountMode=oldMode;$('readOnlyPrescriptionDialog').close();runPrintWithTitle(printFileName(['历史处方'],[viewedHistoricalPrescription]),'prescription');
+    }
+    async function viewProductionPayload(){
+      const id=viewedHistoricalPrescription?.backendPrescriptionId;
+      if(!id){toast('这张处方没有本地ID，无法生成提交数据');return;}
+      try{
+        const result=await apiFetch(`/prescriptions/${id}/production-payload`);
+        $('jsonOutput').textContent=JSON.stringify(result,null,2);
+        $('jsonDialog').showModal();
+        if(result.warnings?.length)toast(`模拟提交数据已生成，但有${result.warnings.length}项提醒`);
+      }catch(error){toast(`生成提交数据失败：${error.message}`);}
+    }
+    function permissionMarkup(perms={}){return `<div class="permission-grid"><div><strong>权限模块</strong></div><div><strong>查看</strong></div><div><strong>修改</strong></div>${permissionModules.map((m,i)=>`<div>${m}</div><div><input type="checkbox" data-perm-view="${i}" ${perms[m]?.view?'checked':''}></div><div><input type="checkbox" data-perm-edit="${i}" ${perms[m]?.edit?'checked':''}></div>`).join('')}</div>`;}
+    function renderSettings(section='clinic'){
+      const body=$('managerBody'),tabs=[['clinic','机构资料'],['processing','加工配送配置'],['members','成员管理'],['certificates','证照资质'],['print','打印设置'],['security','信息安全'],['logs','操作日志']];
+      body.innerHTML=`<div class="settings-tabs">${tabs.map(([k,n])=>`<button class="settings-tab ${section===k?'active':''}" data-settings-tab="${k}">${n}</button>`).join('')}</div><div id="settingsContent"></div>`;
+      body.querySelectorAll('[data-settings-tab]').forEach(b=>b.onclick=()=>renderSettings(b.dataset.settingsTab));const content=$('settingsContent');
+      if(section==='clinic'){
+        content.innerHTML=`<div class="card"><h2>机构资料</h2><div class="fields"><div style="grid-column:span 2"><label>机构名称</label><input id="orgName" value="${settings.clinicName}"></div><div><label>联系电话</label><input id="orgPhone" value="${settings.phone||''}"></div><div style="grid-column:span 4"><label>机构地址</label><input id="orgAddress" value="${settings.address||''}"></div><div style="grid-column:span 2"><label>诊所Logo</label><div class="upload-box"><img id="logoPreview" src="${settings.logo||''}" style="max-height:90px;max-width:100%;${settings.logo?'':'display:none'}"><input id="logoUpload" type="file" accept="image/png,image/jpeg"></div></div></div><div class="row-actions"><span></span><button class="btn primary" id="saveOrg">保存机构资料</button></div></div><div class="card"><h2>药品销售倍率</h2><div class="fields"><div><label>倍率</label><input id="settingMultiplier" type="number" min="1" step="0.01" value="${settings.multiplier}"></div><div><label>管理员操作密码</label><input id="settingPassword" type="password" placeholder="请输入管理员操作密码"></div><div><label>企业预设快递费</label><input value="${money(settings.expressFee)}" readonly></div></div><div class="row-actions"><span class="sub">修改倍率需要验证管理员操作密码。</span><button class="btn primary" id="saveMultiplier">验证并保存</button></div></div>`;
+        $('logoUpload').onchange=e=>{const f=e.target.files[0];if(!f)return;const reader=new FileReader();reader.onload=()=>{$('logoPreview').src=reader.result;$('logoPreview').style.display='inline-block';settings.logo=reader.result;};reader.readAsDataURL(f);};
+        $('saveOrg').onclick=async()=>{settings.clinicName=$('orgName').value.trim();settings.phone=$('orgPhone').value.trim();settings.address=$('orgAddress').value.trim();try{await apiFetch('/organizations/current',{method:'PATCH',body:JSON.stringify({name:settings.clinicName,address:settings.address,phone:settings.phone,logoUrl:settings.logo||null})});localStorage.setItem('hp_settings',JSON.stringify(settings));renderDoctorMenu();addAudit('修改','机构资料','修改机构名称、地址、联系电话或Logo');toast('机构资料已保存');}catch(error){toast(`保存失败：${error.message}`);}};
+        $('saveMultiplier').onclick=()=>{if($('settingPassword').value!==settings.secondaryPassword){toast('管理员操作密码错误');return;}settings.multiplier=Number($('settingMultiplier').value||1);localStorage.setItem('hp_settings',JSON.stringify(settings));refreshSettings();addAudit('修改','药品倍率',`修改为 ${settings.multiplier}`);toast('倍率已保存');};
+      }
+      if(section==='processing'){
+        const rows=Object.entries(processingLabels).filter(([type])=>requiresProcessing(type)).map(([type,label])=>{const settlement=Number(processingPrices[type]||0),patient=clinicProcessingDefault(type),profit=patient-settlement;return `<tr><td><strong>${label}</strong></td><td class="money">${money(settlement)}</td><td><input data-processing-fee="${type}" type="number" min="0" step="0.01" value="${patient}"></td><td class="money" data-processing-profit="${type}" style="color:${profit>=0?'#13765f':'#b6422f'}">${money(profit)}</td></tr>`;}).join('');
+        content.innerHTML=`<div class="card"><h2>加工配送配置</h2><div class="fields"><div><label>冷静期（分钟）</label><input id="coolingMinutesSetting" type="number" min="5" max="120" step="1" value="${settings.coolingMinutes}"></div><div><label>快递费</label><input id="workflowExpressFee" type="number" min="0" step="0.01" value="${settings.expressFee}"></div><div style="grid-column:span 2"><label>企业联系电话</label><input id="workflowEnterprisePhone" value="${settings.enterprisePhone}" readonly></div></div></div><div class="card table-wrap"><h2>代加工收费</h2><table><thead><tr><th>加工方式</th><th class="money">企业结算价</th><th>诊所向患者收取</th><th class="money">诊所差价</th></tr></thead><tbody>${rows}</tbody></table><div class="row-actions"><span class="sub">企业结算价只读展示；患者收费由诊所管理员设置，开方选择代加工后会自动带出。</span><button class="btn primary" id="saveProcessingWorkflow">保存加工配送配置</button></div></div>`;
+        const refreshProfit=type=>{const input=document.querySelector(`[data-processing-fee="${type}"]`),cell=document.querySelector(`[data-processing-profit="${type}"]`),profit=Number(input.value||0)-Number(processingPrices[type]||0);cell.textContent=money(profit);cell.style.color=profit>=0?'#13765f':'#b6422f';};
+        document.querySelectorAll('[data-processing-fee]').forEach(input=>input.oninput=()=>refreshProfit(input.dataset.processingFee));
+        $('saveProcessingWorkflow').onclick=async()=>{if(currentMember?.role!=='管理员'){toast('只有管理员可以修改加工配送配置');return;}const minutes=Number($('coolingMinutesSetting').value);if(!Number.isInteger(minutes)||minutes<5||minutes>120){toast('冷静期必须是5至120分钟的整数');return;}const processingFees={};document.querySelectorAll('[data-processing-fee]').forEach(input=>processingFees[input.dataset.processingFee]={patientFee:Number(input.value||0)});try{await apiFetch('/organizations/current',{method:'PATCH',body:JSON.stringify({coolingMinutes:minutes})});await apiFetch('/settings/workflow',{method:'PUT',body:JSON.stringify({value:{expressFee:Number($('workflowExpressFee').value||0),enterprisePhone:settings.enterprisePhone,processingFees}})});settings.coolingMinutes=minutes;settings.expressFee=Number($('workflowExpressFee').value||0);settings.processingFees=processingFees;localStorage.setItem('hp_settings',JSON.stringify(settings));$('expressFee').value=settings.expressFee;addAudit('修改','加工配送配置','修改冷静期、快递费或代加工患者收费');toast('加工配送配置已保存');calculate();}catch(error){toast(`保存失败：${error.message}`);}};
+      }
+      if(section==='members'){
+        const renderList=()=>{content.innerHTML=`<div class="card"><div class="row-actions" style="margin:0"><input id="memberSearch" placeholder="成员姓名、账号或手机号" style="max-width:320px"><button class="btn primary" id="newMember">＋ 新增成员</button></div></div><div id="memberEditor"></div><div class="card table-wrap"><table><thead><tr><th>姓名</th><th>登录账号</th><th>角色</th><th>电话</th><th>权限</th><th>状态</th><th></th></tr></thead><tbody id="memberRows"></tbody></table></div>`;
+          const drawRows=()=>{const q=$('memberSearch').value.trim();const filtered=members.map((m,i)=>({m,i})).filter(({m})=>!q||m.name.includes(q)||(m.phone||'').includes(q)||(m.account||'').includes(q));$('memberRows').innerHTML=filtered.length?filtered.map(({m,i})=>`<tr><td>${m.name}${m.id===currentMember.id?' <span class="badge">当前账号</span>':''}</td><td>${m.account}</td><td>${m.role}</td><td>${m.phone||'-'}</td><td>${m.role==='管理员'?'所有模块':memberPermissionCount(m)+'项'}</td><td>${m.enabled?'启用':'停用'}</td><td><button class="btn soft" data-edit-member="${i}">编辑</button></td></tr>`).join(''):'<tr><td colspan="7" class="statistics-empty">暂无成员</td></tr>';$('memberRows').querySelectorAll('[data-edit-member]').forEach(b=>b.onclick=()=>editMember(Number(b.dataset.editMember)));};
+          const editMember=index=>{const m=index>=0?members[index]:{id:'',name:'',phone:'',account:'',password:'',mustChangePassword:true,role:'医生',enabled:true,permissions:{}};const isSelf=index>=0&&m.id===currentMember.id;$('memberEditor').innerHTML=`<div class="card"><h2>${index>=0?'编辑成员':'新增成员'}</h2><div class="fields"><div><label>姓名</label><input id="memberName" value="${m.name}"></div><div><label>登录账号</label><input id="memberAccount" value="${m.account||''}" autocomplete="off"></div><div><label>电话</label><input id="memberPhone" value="${m.phone||''}"></div><div><label>${index>=0?'重置临时密码（不修改可留空）':'临时密码'}</label><input id="memberPassword" type="password" autocomplete="new-password" placeholder="至少8位"></div><div><label>角色</label><select id="memberRole" ${isSelf?'disabled':''}><option value="clinic_admin" ${m.role==='管理员'?'selected':''}>诊所管理员</option><option value="doctor" ${m.role==='医生'?'selected':''}>医生</option><option value="assistant" ${m.role==='助理'?'selected':''}>助理</option></select></div><div><label>账号状态</label><select id="memberEnabled" ${isSelf?'disabled':''}><option value="1" ${m.enabled?'selected':''}>启用</option><option value="0" ${!m.enabled?'selected':''}>停用</option></select></div></div><div id="memberPermissions" style="margin-top:16px">${permissionMarkup(m.permissions)}</div><div class="row-actions"><span class="sub">${isSelf?'当前登录账号不允许修改角色、停用或改权限。':'新建或重置密码后，成员首次登录必须修改密码。'}</span><div><button class="btn" id="cancelMember">取消</button> <button class="btn primary" id="saveMember">保存成员</button></div></div></div>`;
+            const roleValue=()=>isSelf?($('memberRole')?$('memberRole').value:memberRoleToBackend('管理员')):($('memberRole')?$('memberRole').value:'clinic_admin');
+            const togglePermissions=()=>{$('memberPermissions').hidden=roleValue()==='clinic_admin';};$('memberRole').onchange=togglePermissions;togglePermissions();$('cancelMember').onclick=()=>{$('memberEditor').innerHTML='';};$('saveMember').onclick=async()=>{const account=$('memberAccount').value.trim(),newPassword=$('memberPassword').value,role=isSelf?'clinic_admin':$('memberRole').value;m.name=$('memberName').value.trim();m.phone=$('memberPhone').value.trim();m.role=memberRoleToFrontend(role);m.enabled=isSelf?true:($('memberEnabled').value==='1');if(!m.name||!account){toast('请填写姓名和登录账号');return;}if(members.some((x,i)=>i!==index&&x.account.toLowerCase()===account.toLowerCase())){toast('登录账号已存在');return;}if((index<0&&!newPassword)||(newPassword.length>0&&newPassword.length<8)){toast('临时密码至少8位');return;}m.account=account;const permissions={};if(role!=='clinic_admin')permissionModules.forEach((name,i)=>permissions[name]={view:!!document.querySelector(`[data-perm-view="${i}"]`)?.checked,edit:!!document.querySelector(`[data-perm-edit="${i}"]`)?.checked});m.permissions=permissions;const bodyData={name:m.name,phone:m.phone,role,permissions,enabled:m.enabled};if(newPassword)bodyData.temporaryPassword=newPassword;try{const saved=index>=0?await apiFetch(`/members/${m.id}`,{method:'PATCH',body:JSON.stringify(bodyData)}):await apiFetch('/members',{method:'POST',body:JSON.stringify(bodyData)});if(index>=0)members[index]=normalizeMember(saved);else members.push(normalizeMember(saved));addAudit(index<0?'新增':'修改','成员',`${m.name}（${m.role}）`);toast('成员已保存');renderList();}catch(error){toast(`保存失败：${error.message}`);}};};
+          $('newMember').onclick=()=>editMember(-1);$('memberSearch').oninput=drawRows;drawRows();};renderList();if(currentMember.role==='管理员')loadMembersFromServer().then(renderList).catch(error=>toast(`成员列表读取失败：${error.message}`));
+      }
+      if(section==='certificates'){
+        content.innerHTML=`<div class="card"><h2>证照资质</h2><div class="fields"><div style="grid-column:span 2"><label>营业执照</label><div class="upload-box"><div id="businessName">${settings.certificates.business||'尚未上传'}</div><input id="businessUpload" type="file" accept="image/png,image/jpeg,application/pdf"></div></div><div style="grid-column:span 2"><label>医疗机构执业许可证 / 诊所备案证</label><div class="upload-box"><div id="medicalName">${settings.certificates.medical||'尚未上传'}</div><input id="medicalUpload" type="file" accept="image/png,image/jpeg,application/pdf"></div></div></div><div class="row-actions"><span></span><button class="btn primary" id="saveCertificates">保存资质</button></div></div>`;
+        $('businessUpload').onchange=e=>{if(e.target.files[0])$('businessName').textContent=e.target.files[0].name;};$('medicalUpload').onchange=e=>{if(e.target.files[0])$('medicalName').textContent=e.target.files[0].name;};$('saveCertificates').onclick=()=>{settings.certificates={business:$('businessName').textContent==='尚未上传'?'':$('businessName').textContent,medical:$('medicalName').textContent==='尚未上传'?'':$('medicalName').textContent};localStorage.setItem('hp_settings',JSON.stringify(settings));addAudit('修改','证照资质','上传或替换证照');toast('证照资质已保存');};
+      }
+      if(section==='print'){
+        let activePrintDoc='prescription';
+        const drawPrintSettings=()=>{const p=settings.print,c=p[activePrintDoc],labels=printFieldLabels[activePrintDoc],paperOptions=activePrintDoc==='receipt'?['80mm','58mm']:['A5','A4'];content.innerHTML=`<div class="card"><div class="print-doc-tabs">${[['record','病历'],['prescription','处方'],['receipt','收费小票']].map(([id,n])=>`<button class="print-doc-tab ${id===activePrintDoc?'active':''}" data-print-doc="${id}">${n}</button>`).join('')}</div><div class="print-config-layout"><div><div class="print-group"><h3>纸张与标题</h3><div class="fields"><div><label>纸张规格</label><select id="printPaper">${paperOptions.map(x=>`<option ${c.paper===x?'selected':''}>${x}</option>`).join('')}</select></div><div style="grid-column:span 2"><label>文书标题</label><input id="printTitle" value="${c.title}"></div>${activePrintDoc==='prescription'?`<div><label>饮片排列</label><select id="printColumns"><option value="2" ${c.columns===2?'selected':''}>每行2味</option><option value="3" ${c.columns===3?'selected':''}>每行3味</option><option value="4" ${c.columns===4?'selected':''}>每行4味</option></select></div>`:''}</div></div><div class="print-group"><h3>完成接诊时默认打印</h3><label style="color:var(--ink)"><input id="printDefault" type="checkbox" style="width:auto" ${p.defaultDocuments[activePrintDoc]?'checked':''}> 默认打印${{record:'病历',prescription:'处方',receipt:'收费小票'}[activePrintDoc]}</label></div><div class="print-group"><h3>打印字段</h3><div class="print-options">${Object.entries(labels).map(([id,n])=>`<label><input data-print-field="${id}" type="checkbox" ${c.fields[id]?'checked':''}>${n}</label>`).join('')}</div></div>${activePrintDoc==='prescription'?`<div class="print-group"><h3>处方金额</h3><div class="treatment-options"><label><input type="radio" name="amountMode" value="none" ${c.amountMode==='none'?'checked':''}> 不打印金额</label><label><input type="radio" name="amountMode" value="drug" ${c.amountMode==='drug'?'checked':''}> 打印药品金额</label><label><input type="radio" name="amountMode" value="visit" ${c.amountMode==='visit'?'checked':''}> 打印处方总金额</label></div></div>`:''}<div class="print-group"><h3>页尾内容</h3><textarea id="printFooter">${c.footer}</textarea></div><div class="row-actions"><span class="sub">默认模板已按您提供的${activePrintDoc==='receipt'?'收费小票图片':'PDF样本'}设置。</span><button class="btn primary" id="savePrint">保存打印设置</button></div></div><aside class="print-preview-panel"><div class="print-preview-title">打印预览 · ${c.paper}竖版</div><div id="livePrintPreview">${renderPrintTemplate(activePrintDoc,{},true)}</div></aside></div></div>`;
+          const collect=()=>{c.paper=$('printPaper').value;c.title=$('printTitle').value.trim();c.footer=$('printFooter').value.trim();if(activePrintDoc==='prescription'){c.columns=Number($('printColumns').value);c.amountMode=document.querySelector('input[name="amountMode"]:checked').value;}p.defaultDocuments[activePrintDoc]=$('printDefault').checked;document.querySelectorAll('[data-print-field]').forEach(x=>c.fields[x.dataset.printField]=x.checked);};
+          const refreshPreview=()=>{collect();$('livePrintPreview').innerHTML=renderPrintTemplate(activePrintDoc,{},true);document.querySelector('.print-preview-title').textContent=`打印预览 · ${c.paper}竖版`;};
+          document.querySelectorAll('[data-print-doc]').forEach(b=>b.onclick=()=>{collect();activePrintDoc=b.dataset.printDoc;drawPrintSettings();});
+          ['printPaper','printTitle','printFooter','printDefault','printColumns'].forEach(id=>{if($(id))$(id).oninput=refreshPreview;});document.querySelectorAll('[data-print-field],input[name="amountMode"]').forEach(x=>x.onchange=refreshPreview);
+          $('savePrint').onclick=async()=>{collect();try{await apiFetch('/settings/print',{method:'PUT',body:JSON.stringify({value:settings.print})});localStorage.setItem('hp_settings',JSON.stringify(settings));addAudit('修改','打印设置',`修改${{record:'病历',prescription:'处方',receipt:'收费小票'}[activePrintDoc]}格式与字段`);toast('打印设置已保存');}catch(error){toast(`保存失败：${error.message}`);}};
+        };drawPrintSettings();
+      }
+      if(section==='security'){
+        const render=()=>{const secondary=members.filter(m=>m.role!=='管理员');const activeId=($('securityMember')&&$('securityMember').value)||secondary[0]?.id||'';content.innerHTML=`<div class="card"><h2>次级用户权限</h2><label>选择成员</label><select id="securityMember">${secondary.map(m=>`<option value="${m.id}" ${m.id===activeId?'selected':''}>${m.name}</option>`).join('')}</select></div><div class="card" id="securityMatrix"></div>`;const draw=()=>{const m=secondary.find(x=>x.id===$('securityMember').value);$('securityMatrix').innerHTML=m?permissionMarkup(m.permissions):'<div class="sub">尚无次级用户（医生/助理），请在「成员管理」中先添加成员。</div>';if(m)$('securityMatrix').insertAdjacentHTML('beforeend','<div class="row-actions"><span></span><button class="btn primary" id="saveSecurity">保存权限</button></div>');if(m)$('saveSecurity').onclick=async()=>{const permissions={};permissionModules.forEach((name,i)=>permissions[name]={view:!!document.querySelector(`[data-perm-view="${i}"]`)?.checked,edit:!!document.querySelector(`[data-perm-edit="${i}"]`)?.checked});m.permissions=permissions;try{await apiFetch(`/members/${m.id}`,{method:'PATCH',body:JSON.stringify({permissions})});addAudit('修改','信息安全',`修改${m.name}的权限`);toast('权限已保存');}catch(error){toast(`保存失败：${error.message}`);}};};$('securityMember').onchange=draw;draw();};render();if(currentMember.role==='管理员')loadMembersFromServer().then(render).catch(()=>{});
+      }
+      if(section==='logs'){
+        content.innerHTML=`<div class="card"><div class="fields"><div><label>日期</label><input id="logDate" type="date"></div><div><label>操作人</label><input id="logOperator" placeholder="姓名"></div><div><label>操作类型</label><input id="logAction" placeholder="新增、修改等"></div><div style="display:flex;align-items:end"><button class="btn" id="exportLogs">导出CSV</button></div></div></div><div class="card table-wrap"><table><thead><tr><th>操作时间</th><th>操作人</th><th>对象</th><th>类型</th><th>内容</th></tr></thead><tbody id="logRows"></tbody></table></div>`;const draw=()=>{const d=$('logDate').value,o=$('logOperator').value.trim(),a=$('logAction').value.trim();$('logRows').innerHTML=auditLogs.filter(x=>(!d||x.time.slice(0,10)===d)&&(!o||x.operator.includes(o))&&(!a||x.action.includes(a))).map(x=>`<tr><td>${new Date(x.time).toLocaleString()}</td><td>${x.operator}</td><td>${x.target}</td><td>${x.action}</td><td>${x.detail}</td></tr>`).join('');};['logDate','logOperator','logAction'].forEach(id=>$(id).oninput=draw);$('exportLogs').onclick=()=>{const csv='时间,操作人,对象,类型,内容\n'+auditLogs.map(x=>[x.time,x.operator,x.target,x.action,x.detail].map(v=>`"${String(v).replaceAll('"','""')}"`).join(',')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='操作日志.csv';a.click();URL.revokeObjectURL(a.href);};draw();
+      }
+    }
+    function openReadOnlyPrescription(record){
+      if(!record)return;viewedHistoricalPrescription=record;const doses=Number(record.doses||0),drugRows=(record.rows||[]).map((row,index)=>{const drug=catalog.find(x=>x.code===row.code)||{name:row.code||'未知药品'},unit=Number(record.rowPrices?.[row.code]??patientUnitPrice(drug)),weight=Number(row.dose||0)*doses;return `<tr><td>${index+1}</td><td>${drug.name}</td><td>${Number(row.dose||0)}g</td><td>${doses}</td><td>${weight.toFixed(1)}g</td><td class="money">${money(weight*unit)}</td></tr>`;}).join(''),drugFee=(record.rows||[]).reduce((sum,row)=>{const drug=catalog.find(x=>x.code===row.code)||{price:0},unit=Number(record.rowPrices?.[row.code]??patientUnitPrice(drug));return sum+Number(row.dose||0)*doses*unit;},0),processing=record.processingType&&record.processingType!=='none'?Number(record.clinicProcessingFee||0):0,express=record.processingType&&record.processingType!=='none'?Number(record.expressFee??settings.expressFee??0):0,treatmentTotal=treatmentFee(record),treatmentRows=Object.entries(record.treatments||{}).filter(([,qty])=>Number(qty)>0).map(([id,qty],index)=>{const saved=record.treatmentPrices?.[id],item=treatmentCatalog.find(t=>t.id===id),name=saved?.name||item?.name||'理疗项目',price=Number(saved?.price??item?.price??0),amount=price*Number(qty);return `<tr><td>${index+1}</td><td>${name}</td><td>${Number(qty)}</td><td>${money(price)}</td><td class="money">${money(amount)}</td></tr>`;}).join('');
+      $('readOnlyPrescriptionBody').innerHTML=`<div class="card"><div class="fields"><div><label>患者</label><strong>${record.patientName||'未填写'}</strong></div><div><label>性别 / 年龄</label><strong>${sexText(record.sex)}　${record.age||''}</strong></div><div><label>联系电话</label><strong>${record.patientTel||'未填写'}</strong></div><div><label>开方时间</label><strong>${new Date(record.savedAt).toLocaleString()}</strong></div><div><label>医生</label><strong>${record.doctorName||settings.doctorName||'未指定'}</strong></div><div style="grid-column:span 3"><label>临床诊断</label><strong>${record.diagnosis||'未填写'}</strong></div><div style="grid-column:span 4"><label>既往病史</label><div>${record.medicalHistory||'未填写'}</div></div></div></div><div class="card table-wrap"><h2>处方明细</h2><table><thead><tr><th>序号</th><th>中药</th><th>单贴剂量</th><th>贴数</th><th>总用量</th><th class="money">金额</th></tr></thead><tbody>${drugRows||'<tr><td colspan="6" class="statistics-empty">没有饮片明细</td></tr>'}</tbody></table>${treatmentRows?`<h2 style="margin-top:16px">治疗理疗</h2><table><thead><tr><th>序号</th><th>项目</th><th>数量</th><th>单价</th><th class="money">金额</th></tr></thead><tbody>${treatmentRows}</tbody></table>`:''}<div class="price-line"><span>药费</span><strong>${money(drugFee)}</strong></div>${treatmentRows?`<div class="price-line"><span>理疗费</span><strong>${money(treatmentTotal)}</strong></div>`:''}${record.processingType&&record.processingType!=='none'?`<div class="price-line"><span>加工方式</span><strong>${processingLabels[record.processingType]||record.processingType}</strong></div><div class="price-line"><span>加工费</span><strong>${money(processing)}</strong></div><div class="price-line"><span>快递费</span><strong>${money(express)}</strong></div>`:''}<div class="price-line total"><span>处方金额</span><strong>${money(drugFee+treatmentTotal+processing+express)}</strong></div></div>${record.status==='作废'?`<div class="hint" style="background:#fff1ef;color:#a43f28">该处方已作废：${record.voidReason||'未填写原因'}<br>作废人：${record.voidedBy||'未记录'}　作废时间：${record.voidedAt?new Date(record.voidedAt).toLocaleString():'未记录'}</div>`:''}`;
+      $('readOnlyPrescriptionDialog').showModal();
+    }
+    function renderStatistics(){
+      const body=$('managerBody'),now=new Date(),today=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`,monthStart=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-01`;
+      let selectedDay='',detailDay='',statsData=null,detailsCache={};
+      body.innerHTML=`<div class="statistics-page"><div class="card"><div class="statistics-filter"><div><label>开始日期</label><input id="statisticsStart" type="date" value="${monthStart}" max="${today}"></div><div><label>结束日期</label><input id="statisticsEnd" type="date" value="${today}" max="${today}"></div><button type="button" class="btn" id="statisticsToday">本日</button><button type="button" class="btn active" id="statisticsMonth">本月</button><button type="button" class="btn primary" id="statisticsQuery">查询</button><div class="statistics-range-status" id="statisticsRangeStatus"></div></div><div class="statistics-error" id="statisticsError"></div></div><div id="statisticsContent"></div></div>`;
+      const amount=value=>Number(value||0),dayKey=value=>String(value||'').slice(0,10),parsePatient=value=>{try{return typeof value==='string'?JSON.parse(value||'{}'):(value||{});}catch{return {};}};
+      const loadDetails=async(day)=>{if(!detailsCache[day])detailsCache[day]=await apiFetch(`/statistics/daily/${day}/details`);return detailsCache[day];};
+      const draw=async()=>{
+        const start=$('statisticsStart').value,end=$('statisticsEnd').value,error=$('statisticsError');error.style.display='none';
+        if(!start||!end){error.textContent='请选择完整的开始日期和结束日期。';error.style.display='block';return false;}
+        if(start>end){error.textContent='开始日期不能晚于结束日期，请重新选择。';error.style.display='block';return false;}
+        $('statisticsContent').innerHTML='<div class="card sub">正在读取统计数据...</div>';
+        try{
+          statsData=await apiFetch(`/statistics/summary?from=${start}&to=${end}`);
+          const summary=statsData.summary||{},doctors=statsData.doctors||[],days=(statsData.days||[]).map(x=>({...x,date:dayKey(x.day)})),multiDay=start!==end;
+          $('statisticsRangeStatus').textContent=`当前：${start} 至 ${end} · ${summary.visitCount||0}次接诊`;
+          const cards=[['接诊人次',summary.visitCount||0],['处方金额',money(summary.prescriptionAmount)],['理疗金额',money(summary.treatmentAmount)],['总金额',money(summary.totalAmount)]];
+          const statisticsColumns='<colgroup><col class="stat-info"><col class="stat-info"><col class="stat-info"><col class="stat-money"><col class="stat-money"><col class="stat-money"><col class="stat-action"></colgroup>';
+          const doctorTable=doctors.length?doctors.map(x=>`<tr><td>${x.doctorName||'未指定医生'}</td><td>${x.visitCount||0}</td><td>${x.prescriptionCount||0}</td><td class="money">${money(x.prescriptionAmount)}</td><td class="money">${money(x.treatmentAmount)}</td><td class="money">${money(x.totalAmount)}</td><td></td></tr>`).join(''):'<tr><td colspan="7"><div class="statistics-empty">当前日期范围暂无数据</div></td></tr>';
+          let dayTable='';
+          if(multiDay){
+            dayTable=`<div class="card statistics-section"><h2>每日统计</h2><div class="statistics-note">点击某一天查看当天汇总，再次点击同一天查看接诊详情。</div><div class="table-wrap"><table class="statistics-align-table">${statisticsColumns}<thead><tr><th>日期</th><th>接诊人次</th><th>处方张数</th><th class="money">处方金额</th><th class="money">理疗金额</th><th class="money">总金额</th><th></th></tr></thead><tbody>${days.length?days.map(x=>`<tr class="statistics-click-row ${selectedDay===x.date?'active':''}" data-stat-day="${x.date}"><td>${x.date}</td><td>${x.visitCount||0}</td><td>${x.prescriptionCount||0}</td><td class="money">${money(x.prescriptionAmount)}</td><td class="money">${money(x.treatmentAmount)}</td><td class="money">${money(x.totalAmount)}</td><td><span class="statistics-arrow">${detailDay===x.date?'收起':'›'}</span></td></tr>${selectedDay===x.date?`<tr><td colspan="7"><div class="statistics-day-summary"><strong>${x.date} 当日汇总</strong><div class="statistics-doctor-chips"><span>接诊 ${x.visitCount||0} 次</span><span>处方 ${x.prescriptionCount||0} 张</span><span>总金额 ${money(x.totalAmount)}</span></div><div class="statistics-note">${detailDay===x.date?'下方为当天接诊详情':'再次点击上方日期行查看当天接诊详情'}</div></div>${detailDay===x.date?renderDayDetails(detailsCache[x.date]||[]):''}</td></tr>`:''}`).join(''):'<tr><td colspan="7"><div class="statistics-empty">暂无每日数据</div></td></tr>'}</tbody></table></div></div>`;
+          }else{
+            const details=await loadDetails(start);
+            dayTable=`<div class="card statistics-section"><h2>当天接诊详情</h2>${renderDayDetails(details)}</div>`;
           }
+          $('statisticsContent').innerHTML=`<div class="statistics-cards">${cards.map(([name,value])=>`<div class="statistics-card"><span>${name}</span><b>${value}</b></div>`).join('')}</div><div class="card statistics-section"><h2>按医生统计金额</h2><div class="table-wrap"><table class="statistics-align-table">${statisticsColumns}<thead><tr><th>医生</th><th>接诊人次</th><th>处方张数</th><th class="money">处方金额</th><th class="money">理疗金额</th><th class="money">总金额</th><th></th></tr></thead><tbody>${doctorTable}</tbody></table></div></div>${dayTable}`;
+          $('statisticsContent').querySelectorAll('[data-stat-day]').forEach(row=>row.onclick=async()=>{const day=row.dataset.statDay;if(selectedDay!==day){selectedDay=day;detailDay='';}else if(detailDay!==day){detailDay=day;await loadDetails(day);}else{selectedDay='';detailDay='';}draw();});
+          $('statisticsContent').querySelectorAll('[data-stat-prescription]').forEach(button=>button.onclick=async event=>{event.stopPropagation();try{const record=normalizeBackendPrescription(await apiFetch(`/prescriptions/${button.dataset.statPrescription}`));openReadOnlyPrescription(record);}catch(error){toast(`读取处方失败：${error.message}`);}});
+        }catch(error){$('statisticsContent').innerHTML=`<div class="card sub">读取统计数据失败：${error.message}</div>`;}
+        return true;
+      };
+      const renderDayDetails=visits=>visits.length?`<div class="table-wrap"><table><thead><tr><th>时间</th><th>患者</th><th>医生</th><th>诊断</th><th>内容</th><th class="money">金额</th><th></th></tr></thead><tbody>${visits.map(v=>{const patient=parsePatient(v.patientSnapshot),prescriptions=v.prescriptions||[],treatments=v.treatments||[],rxText=prescriptions.map(p=>`${p.prescriptionNo||p.prescription_no||'处方'} · ${p.doses||0}剂 · ${money(p.totalAmount||p.total_amount)}`).join('<br>'),txText=treatments.map(t=>`${t.treatmentNameSnapshot||t.treatment_name_snapshot}×${Number(t.quantity||0)}${t.unitSnapshot||t.unit_snapshot||'次'} · ${money(t.amount)}`).join('<br>'),total=prescriptions.reduce((sum,p)=>sum+amount(p.totalAmount||p.total_amount),0)+treatments.reduce((sum,t)=>sum+amount(t.amount),0),firstRx=prescriptions[0]?.id;return `<tr><td>${new Date(v.completedAt||v.createdAt).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit'})}</td><td>${patient.name||'未填写'}<div class="sub">${patient.phone||''}</div></td><td>${v.doctorName||'未指定'}</td><td>${v.diagnosis||'—'}</td><td><div class="statistics-detail-drugs">${rxText||''}${rxText&&txText?'<br>':''}${txText||'未录入明细'}</div></td><td class="money">${money(total)}</td><td>${firstRx?`<button type="button" class="btn soft" data-stat-prescription="${firstRx}">查看处方</button>`:'<span class="sub">无饮片处方</span>'}</td></tr>`;}).join('')}</tbody></table></div>`:'<div class="statistics-empty">当天暂无接诊记录</div>';
+      const setActive=id=>{[$('statisticsToday'),$('statisticsMonth')].forEach(button=>button.classList.toggle('active',button.id===id));};
+      $('statisticsQuery').onclick=()=>{setActive('');selectedDay='';detailDay='';detailsCache={};draw();};
+      $('statisticsToday').onclick=()=>{$('statisticsStart').value=today;$('statisticsEnd').value=today;setActive('statisticsToday');selectedDay='';detailDay='';draw();};
+      $('statisticsMonth').onclick=()=>{$('statisticsStart').value=monthStart;$('statisticsEnd').value=today;setActive('statisticsMonth');selectedDay='';detailDay='';draw();};
+      $('statisticsStart').onchange=()=>{setActive('');if($('statisticsStart').value>$('statisticsEnd').value)$('statisticsEnd').value=$('statisticsStart').value;};$('statisticsEnd').onchange=()=>{setActive('');};draw();
+    }
+    async function openManager(page){
+      const body=$('managerBody');
+      const pagePermission={new:'开方',processingQueue:'生产订单',patients:'患者档案',history:'历史处方',formulas:'常用处方',treatments:'治疗理疗',catalog:'药品患者单价',statistics:'统计',settings:'诊所资料'}[page];
+      if(pagePermission&&!hasPermission(pagePermission)){toast('当前账号没有查看该页面的权限');return;}
+      localStorage.setItem(pageStorageKey,page||'new');
+      document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+      if(page==='new'){ showPrescription(); window.scrollTo({top:0,behavior:'smooth'}); return; }
+      $('prescriptionView').hidden=true; $('managementView').hidden=false;
+      const titles={history:'历史处方与草稿',formulas:'常用处方',patients:'病历管理',processingQueue:'待生产处方',treatments:'理疗项目',catalog:'药品与价格',statistics:'统计',settings:'诊所设置'};
+      $('managerTitle').textContent=titles[page];
+      updateBreadcrumb(page);
+      if(page==='history'){
+        let list=[];
+        body.innerHTML=`<div class="card"><div class="fields"><div style="grid-column:span 2"><label>查询历史处方</label><input id="historySearch" placeholder="输入患者姓名、手机号或诊断"></div><div><label>选择开方日期</label><input id="historyDate" type="date"></div><div style="display:flex;align-items:end;gap:8px"><button class="btn primary" id="queryHistory">查询</button><button class="btn" id="clearHistoryDate">查看全部日期</button></div></div></div><div id="historyResults"><div class="card sub">正在读取历史处方...</div></div>`;
+        const renderHistory=()=>{
+          const drafts=window.backendDrafts||[],items=list.map((x,i)=>({x,i,draft:false}));
+          const groups={};items.forEach(item=>{const d=new Date(item.x.savedAt),key=`${d.getFullYear()}年${String(d.getMonth()+1).padStart(2,'0')}月${String(d.getDate()).padStart(2,'0')}日`; (groups[key]??=[]).push(item);});
+          const draftBox=drafts.length?`<section><h2 style="margin:22px 0 10px">草稿箱<span class="sub" style="margin-left:8px">${drafts.length}份未完成</span></h2><div class="stack">${drafts.map(x=>{const treatmentCount=Number(x.treatmentCount||0),drugCount=Number(x.itemCount||0),contentText=drugCount?`${drugCount}味`:treatmentCount?`${treatmentCount}个理疗项目`:'未录入明细';return `<div class="card" style="border-color:#f4c879;background:#fffaf0"><div class="row-actions"><div><strong><span style="display:inline-block;padding:2px 7px;margin-right:8px;border-radius:999px;background:#ffecbd;color:#9a5b00;font-size:12px">草稿</span>${x.patientName||'未命名患者'}</strong><div class="sub">${new Date(x.savedAt).toLocaleString()} · ${x.diagnosis||'未填写诊断'} · ${contentText}</div></div><div><button class="btn primary" data-load-draft="${x.backendDraftId}">继续编辑</button> <button class="icon" data-delete-draft="${x.backendDraftId}">删除草稿</button></div></div></div>`;}).join('')}</div></section>`:'';
+          const historyBox=items.length?Object.entries(groups).map(([day,dayItems],groupIndex)=>`<details class="history-day-group" ${groupIndex===0?'open':''}><summary><span>${day}</span><span class="sub">${dayItems.length}张处方</span></summary><div class="history-day-content stack">${dayItems.map(({x,i})=>{const treatmentCount=Number(x.treatmentCount||0)||Object.values(x.treatments||{}).filter(q=>Number(q)>0).length,drugCount=Number(x.itemCount||0)||(x.rows||[]).length,contentText=drugCount?`${drugCount}味 · ${x.doses}贴`:treatmentCount?`${treatmentCount}个理疗项目`:'未录入明细';return `<div class="card"><div class="row-actions"><div><strong>${x.patientName||'未命名患者'}</strong>${x.status==='作废'?'<span style="margin-left:8px;color:#a43f28">已作废</span>':''}<div class="sub">${new Date(x.savedAt).toLocaleString()} · ${x.diagnosis||'未填写诊断'} · ${contentText} · ${x.status||'已完成'}</div></div><div><button class="btn soft" data-view-history="${i}">查看</button>${x.status==='已完成'?` <button class="btn" data-void-history="${i}">作废</button>`:''}</div></div></div>`;}).join('')}</div></details>`).join(''):'';
+          $('historyResults').innerHTML=draftBox||historyBox?draftBox+historyBox:'<div class="card sub">没有找到符合条件的历史处方。</div>';
+          $('historyResults').querySelectorAll('[data-load-draft]').forEach(b=>b.onclick=async()=>{try{const detail=await apiFetch(`/drafts/${b.dataset.loadDraft}`);loadVisitDraftPayload(detail.payload,detail.id);}catch(error){toast(`读取草稿失败：${error.message}`);}});
+          $('historyResults').querySelectorAll('[data-view-history]').forEach(b=>b.onclick=async()=>{const summary=list[Number(b.dataset.viewHistory)];try{openReadOnlyPrescription(normalizeBackendPrescription(await apiFetch(`/prescriptions/${summary.backendPrescriptionId}`)));}catch(error){toast(`读取处方详情失败：${error.message}`);}});
+          $('historyResults').querySelectorAll('[data-void-history]').forEach(b=>b.onclick=async()=>{if(!hasPermission('历史处方',true)){toast('当前账号没有作废处方权限');return;}const record=list[Number(b.dataset.voidHistory)],reason=prompt('请输入作废原因（必填）：','');if(reason===null)return;if(!reason.trim()){toast('必须填写作废原因');return;}if(!await askConfirm('作废后不再计入统计，确定继续吗？'))return;try{await apiFetch(`/prescriptions/${record.backendPrescriptionId}/void`,{method:'POST',body:JSON.stringify({reason:reason.trim()})});toast('处方已作废');loadHistory();}catch(error){toast(`作废失败：${error.message}`);}});
+          $('historyResults').querySelectorAll('[data-delete-draft]').forEach(b=>b.onclick=async()=>{if(!hasPermission('历史处方',true)){toast('当前账号没有删除草稿权限');return;}if(!await askConfirm('确定删除这份草稿吗？'))return;try{await apiFetch(`/drafts/${b.dataset.deleteDraft}`,{method:'DELETE'});toast('草稿已删除');loadHistory();}catch(error){toast(`删除草稿失败：${error.message}`);}});
+        };
+        const loadHistory=async()=>{const q=$('historySearch').value.trim(),date=$('historyDate').value,params=new URLSearchParams({q,limit:'100'});if(date){params.set('from',date);params.set('to',date);}$('historyResults').innerHTML='<div class="card sub">正在读取历史处方...</div>';try{const [rx,drafts]=await Promise.all([apiFetch(`/prescriptions?${params}`),apiFetch(`/drafts?q=${encodeURIComponent(q)}&limit=100`)]);list=rx.map(normalizeBackendPrescription);window.backendDrafts=drafts.map(normalizeBackendDraft);renderHistory();}catch(error){$('historyResults').innerHTML=`<div class="card sub">读取历史处方失败：${error.message}</div>`;}};
+        $('queryHistory').onclick=loadHistory;$('historySearch').onkeydown=e=>{if(e.key==='Enter')loadHistory();};$('historyDate').onchange=loadHistory;$('clearHistoryDate').onclick=()=>{$('historyDate').value='';loadHistory();};loadHistory();
+      }
+      if(page==='formulas'){
+        let list=[];
+        try{list=await loadFormulasFromServer()||[];}catch(error){body.innerHTML=`<div class="card sub">读取常用处方失败：${error.message}</div>`;return;}
+        body.innerHTML=`<div class="card"><div class="row-actions" style="margin:0"><div><strong>常用处方管理</strong><div class="sub">可直接录入，也可从开方页面保存</div></div><button class="btn primary" id="newFormulaDirect">＋ 添加常用处方</button></div></div><div class="card" id="formulaEditor" hidden><h2 id="formulaEditorTitle">新增常用处方</h2><div class="fields"><div style="grid-column:span 2"><label>常用处方名称</label><input id="directFormulaName" placeholder="例如：健脾基础方"></div><div style="grid-column:span 2"><label>参考诊断</label><input id="directFormulaDiagnosis" placeholder="可留空"></div><div><label>代加工</label><select id="directFormulaProcessing">${Object.entries(processingLabels).map(([v,n])=>`<option value="${v}">${n}</option>`).join('')}</select></div><div id="directFormulaPillField" hidden><label>制丸类型</label><select id="directFormulaPill"><option value="water">水丸</option><option value="honey">蜜丸</option><option value="concentrated">浓缩丸</option><option value="water_honey">水蜜丸</option></select></div></div><div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>中药</th><th>单贴剂量(g)</th><th>煎法</th><th></th></tr></thead><tbody id="directFormulaRows"></tbody></table></div><div class="row-actions"><button class="btn soft" id="directAddDrug">＋ 添加中药</button><button class="btn primary" id="saveDirectFormula">保存常用处方</button></div></div><div class="stack">${list.length?list.map((x,i)=>`<div class="card"><strong>${x.formulaName}</strong><div class="sub">${x.rows.map(r=>(catalog.find(d=>d.code===r.code)||{}).name).filter(Boolean).join('、')} · ${x.doses}贴 · ${processingLabels[x.processingType||'none']}</div><div class="row-actions"><div><button class="btn soft" data-load-formula="${i}">调用</button> <button class="btn" data-edit-formula="${i}">编辑</button></div><button class="icon" data-delete-formula="${i}">删除</button></div></div>`).join(''):'<div class="card sub">尚未保存常用处方。</div>'}</div>`;
+        body.querySelectorAll('[data-load-formula]').forEach(b=>b.onclick=()=>loadSnapshot(list[Number(b.dataset.loadFormula)]));
+        body.querySelectorAll('[data-delete-formula]').forEach(b=>b.onclick=async()=>{const item=list[Number(b.dataset.deleteFormula)];if(!item||!await askConfirm(`确定删除常用处方“${item.formulaName}”吗？`))return;try{await apiFetch(`/formulas/${item.id}`,{method:'DELETE'});toast('常用处方已删除');openManager('formulas');}catch(error){toast(`删除失败：${error.message}`);}});
+        let editingFormulaIndex=-1,directRows=[{code:catalog[0].code,dose:10,method:'3'}];
+        const renderDirectRows=()=>{$('directFormulaRows').innerHTML=directRows.map((r,i)=>`<tr><td><select data-direct-i="${i}" data-direct-k="code">${catalog.map(d=>`<option value="${d.code}" ${d.code===r.code?'selected':''}>${d.name}</option>`).join('')}</select></td><td><input data-direct-i="${i}" data-direct-k="dose" type="number" min="0" step="0.1" value="${r.dose}"></td><td><select data-direct-i="${i}" data-direct-k="method">${renderMethodOptions(r.method)}</select></td><td><button class="icon" data-direct-remove="${i}">删除</button></td></tr>`).join('');$('directFormulaRows').querySelectorAll('[data-direct-k]').forEach(el=>el.onchange=e=>{directRows[Number(e.target.dataset.directI)][e.target.dataset.directK]=e.target.value;});$('directFormulaRows').querySelectorAll('[data-direct-remove]').forEach(b=>b.onclick=()=>{directRows.splice(Number(b.dataset.directRemove),1);renderDirectRows();});};
+        const openFormulaEditor=index=>{editingFormulaIndex=index;const item=index>=0?list[index]:null;$('formulaEditorTitle').textContent=item?'编辑常用处方':'新增常用处方';$('directFormulaName').value=item?.formulaName||'';$('directFormulaDiagnosis').value=item?.diagnosis||'';$('directFormulaProcessing').value=processingLabels[item?.processingType]?item.processingType:'decoction';$('directFormulaPill').value=item?.pillSubtype||'water';$('directFormulaPillField').hidden=$('directFormulaProcessing').value!=='pill';directRows=item?(item.rows||[]).map(r=>({code:r.code,dose:r.dose,method:r.method||'3'})):[{code:catalog[0].code,dose:10,method:'3'}];$('formulaEditor').hidden=false;renderDirectRows();$('directFormulaName').focus();};
+        $('newFormulaDirect').onclick=()=>openFormulaEditor(-1);
+        body.querySelectorAll('[data-edit-formula]').forEach(b=>b.onclick=()=>openFormulaEditor(Number(b.dataset.editFormula)));
+        $('directFormulaProcessing').onchange=()=>$('directFormulaPillField').hidden=$('directFormulaProcessing').value!=='pill';
+        $('directAddDrug').onclick=()=>{directRows.push({code:catalog[0].code,dose:10,method:'3'});renderDirectRows();};
+        $('saveDirectFormula').onclick=async()=>{const name=$('directFormulaName').value.trim();if(!name){toast('请填写常用处方名称');return;}const base=editingFormulaIndex>=0?{...list[editingFormulaIndex]}:snapshot();base.formulaName=name;base.diagnosis=$('directFormulaDiagnosis').value.trim();base.processingType=$('directFormulaProcessing').value;base.pillSubtype=$('directFormulaPill').value;base.clinicProcessingFee='0';base.enterpriseProcessingFee=processingPrices[base.processingType]||0;base.treatments={};base.rows=directRows.map(r=>({...r,craft:'0'}));try{const data=JSON.stringify(formulaPayload(base));if(editingFormulaIndex>=0)await apiFetch(`/formulas/${base.id}`,{method:'PUT',body:data});else await apiFetch('/formulas',{method:'POST',body:data});toast(editingFormulaIndex>=0?'常用处方已更新':'常用处方已添加');openManager('formulas');}catch(error){toast(`保存失败：${error.message}`);}};
+      }
+      if(page==='processingQueue'){
+        body.innerHTML='<div class="card sub">正在读取待生产处方...</div>';
+        await refreshProcessingStates();
+        const renderQueue=()=>{const now=Date.now(),active=processingOrders.filter(x=>x.status!=='cancelled'),formatRemaining=order=>{if(order.status!=='cooling')return '—';const ms=Math.max(0,new Date(order.coolingUntil).getTime()-now),minutes=Math.floor(ms/60000),seconds=Math.floor(ms%60000/1000);return `${minutes}:${String(seconds).padStart(2,'0')}`;};body.innerHTML=`<div class="hint">待生产状态下可手动提交、取消或长期挂起。已提交生产的订单只能联系企业申请取消。</div><div class="card table-wrap"><table class="processing-queue-table"><thead><tr><th>患者</th><th>处方号</th><th>加工方式</th><th>帖数</th><th>完成时间</th><th>状态</th><th>倒计时</th><th>操作</th></tr></thead><tbody>${active.length?active.map(order=>{const canSubmit=['cooling','awaiting_confirm','awaiting_confirmation','suspended','suspended_final','submit_failed','submission_failed'].includes(order.status),canSuspend=['cooling','awaiting_confirm'].includes(order.status),canCancel=['cooling','awaiting_confirm','suspended','suspended_final','submit_failed'].includes(order.status),patientName=order.patientName||order.data?.patientName||order.receiver||'未填写患者',doses=Number(order.doses||order.data?.doses||0);return `<tr><td>${patientName}</td><td>${order.prescriptionId}</td><td>${processingLabels[order.processingType]||order.processingType}</td><td>${doses?`${doses}帖`:'—'}</td><td>${new Date(order.createdAt).toLocaleString()}</td><td>${queueStatusLabels[order.status]||order.status}</td><td>${formatRemaining(order)}</td><td><button class="btn soft" data-queue-view="${order.id}">查看</button> ${canSubmit?`<button class="btn primary" data-queue-submit="${order.id}">转入人工交接</button> `:''}${canSuspend?`<button class="btn soft" data-queue-suspend="${order.id}">暂时挂起</button> `:''}${canCancel?`<button class="btn" data-queue-cancel="${order.id}">取消代加工</button>`:''}${order.status==='submitted'?` <button class="btn" data-queue-contact="${order.id}">联系企业取消</button>`:''}</td></tr>`;}).join(''):'<tr><td colspan="8" class="statistics-empty">暂无待生产处方</td></tr>'}</tbody></table></div>`;
+          body.querySelectorAll('[data-queue-view]').forEach(b=>b.onclick=async()=>{const order=processingOrders.find(x=>x.id===b.dataset.queueView);if(!order?.prescriptionBackendId){toast('缺少处方ID，无法读取详情');return;}try{b.disabled=true;b.textContent='读取中...';openReadOnlyPrescription(normalizeBackendPrescription(await apiFetch(`/prescriptions/${order.prescriptionBackendId}`)));const canSubmit=['cooling','awaiting_confirm','suspended','suspended_final','submit_failed'].includes(order.status),canSuspend=['cooling','awaiting_confirm'].includes(order.status),canCancel=['cooling','awaiting_confirm','suspended','suspended_final','submit_failed'].includes(order.status),statusNote=order.status==='cooling'?'冷静期还未结束，也可以手动提交、取消或长期挂起。':'请选择下一步处理方式。';if(canSubmit||canSuspend||canCancel)$('readOnlyPrescriptionBody').insertAdjacentHTML('afterbegin',`<div class="card"><div class="row-actions" style="margin:0"><div><strong>代加工订单操作</strong><div class="sub">当前状态：${queueStatusLabels[order.status]||order.status}。${statusNote}</div></div><div>${canSubmit?'<button class="btn primary" id="detailSubmitOrder">转入人工交接</button> ':''}${canSuspend?'<button class="btn soft" id="detailSuspendOrder">暂时挂起</button> ':''}${canCancel?'<button class="btn" id="detailCancelOrder">取消代加工</button>':''}</div></div></div>`);if($('detailSubmitOrder'))$('detailSubmitOrder').onclick=async()=>{if(await askConfirm('确认提交生产？提交成功后只能联系企业申请取消。')){activeReminderOrderId=order.id;$('readOnlyPrescriptionDialog').close();processOrderAction('submit');}};if($('detailSuspendOrder'))$('detailSuspendOrder').onclick=()=>{activeReminderOrderId=order.id;$('readOnlyPrescriptionDialog').close();processOrderAction('suspend');};if($('detailCancelOrder'))$('detailCancelOrder').onclick=()=>{activeReminderOrderId=order.id;$('readOnlyPrescriptionDialog').close();processOrderAction('cancel');};}catch(error){toast(`读取处方失败：${error.message}`);}finally{b.disabled=false;b.textContent='查看';}});
+          body.querySelectorAll('[data-queue-submit]').forEach(b=>b.onclick=async()=>{activeReminderOrderId=b.dataset.queueSubmit;if(await askConfirm('确认提交生产？提交成功后只能联系企业申请取消。'))processOrderAction('submit');});
+          body.querySelectorAll('[data-queue-suspend]').forEach(b=>b.onclick=()=>{activeReminderOrderId=b.dataset.queueSuspend;processOrderAction('suspend');});
+          body.querySelectorAll('[data-queue-cancel]').forEach(b=>b.onclick=()=>{activeReminderOrderId=b.dataset.queueCancel;processOrderAction('cancel');});
+          body.querySelectorAll('[data-queue-contact]').forEach(b=>b.onclick=async()=>{const order=processingOrders.find(x=>x.id===b.dataset.queueContact),reason=prompt(`该订单已提交，系统无法直接撤回。\n企业电话：${settings.enterprisePhone}\n请输入联系企业的原因：`,'患者要求取消');if(reason===null)return;try{await apiFetch(`/processing-orders/${order.id}/contact-enterprise`,{method:'POST',body:JSON.stringify({reason:reason.trim()||'患者要求取消'})});addAudit('联系企业取消','代加工订单',`${order.prescriptionId}：${reason.trim()}`);toast('已记录联系企业申请，但不代表取消成功');}catch(error){toast(`记录失败：${error.message}`);}});
+        };renderQueue();
+      }
+      if(page==='patients'){
+        let list=[];
+        body.innerHTML=`<div class="card"><label>查询患者</label><div class="row-actions" style="margin:0;align-items:center"><input id="patientSearch" placeholder="输入患者姓名或手机号"><button class="btn" id="refreshPatients">查询</button></div></div><div id="patientResults"><div class="card sub">正在读取患者档案...</div></div>`;
+        const renderPatients=()=>{
+          $('patientResults').innerHTML=list.length?`<div class="stack">${list.map((p,i)=>`<div class="card"><div class="row-actions"><div><strong>${p.name}</strong><div class="sub">${p.age||''} · ${p.tel||'无电话'} · ${p.currentAddress||'现住址未填写'}</div></div><div><button class="btn soft" data-view-patient="${i}">查看患者档案</button> <button class="icon" data-delete-patient="${i}">删除</button></div></div></div>`).join('')}</div>`:'<div class="card sub">没有找到符合条件的患者。</div>';
+          $('patientResults').querySelectorAll('[data-view-patient]').forEach(b=>b.onclick=()=>openPatientDetail(list[Number(b.dataset.viewPatient)]));
+          $('patientResults').querySelectorAll('[data-delete-patient]').forEach(b=>b.onclick=async()=>{const patient=list[Number(b.dataset.deletePatient)];if(!await askConfirm(`确定删除患者档案“${patient.name}”吗？`))return;try{await apiFetch(`/patients/${patient.id}`,{method:'DELETE'});toast('患者档案已删除');loadPatients();}catch(error){toast(`删除失败：${error.message}`);}});
+        };
+        const loadPatients=async()=>{
+          const q=$('patientSearch').value.trim();
+          $('patientResults').innerHTML='<div class="card sub">正在读取患者档案...</div>';
+          try{list=(await apiFetch(`/patients?q=${encodeURIComponent(q)}&limit=100`)).map(normalizePatient);renderPatients();}
+          catch(error){$('patientResults').innerHTML=`<div class="card sub">读取失败：${error.message}</div>`;}
+        };
+        $('patientSearch').onkeydown=e=>{if(e.key==='Enter')loadPatients();};
+        $('refreshPatients').onclick=loadPatients;
+        loadPatients();
+      }
+      if(page==='treatments'){
+        const renderTreatmentManager=()=>{body.innerHTML=`<div class="card"><div class="row-actions" style="margin:0"><div><strong>理疗项目</strong><div class="sub">项目和收费由诊所自行维护，数据保存到后端，本诊所内的医生/助理共享。</div></div><button class="btn primary" id="addTreatmentItem">＋ 添加项目</button></div></div><div class="card table-wrap"><table><thead><tr><th>项目名称</th><th>单位</th><th>患者收费（元）</th><th>状态</th><th></th></tr></thead><tbody>${treatmentCatalog.map((t,i)=>`<tr><td><input data-treatment-name="${i}" value="${t.name}"></td><td><input data-treatment-unit="${i}" value="${t.unit||'次'}"></td><td><input data-treatment-price="${i}" type="number" min="0" step="0.01" value="${t.price}"></td><td><select data-treatment-enabled="${i}"><option value="1" ${t.enabled!==false?'selected':''}>启用</option><option value="0" ${t.enabled===false?'selected':''}>停用</option></select></td><td><button class="icon" data-delete-treatment="${i}">删除</button></td></tr>`).join('')}</tbody></table><div class="row-actions"><span class="sub">保存后，开方页面会立即使用新的理疗项目。</span><button class="btn primary" id="saveTreatments">保存设置</button></div></div>`;
+          $('addTreatmentItem').onclick=()=>{treatmentCatalog.push({id:`T${Date.now()}`,name:'新项目',unit:'次',price:0,enabled:true,sortOrder:treatmentCatalog.length,serverBacked:false});renderTreatmentManager();};
+          body.querySelectorAll('[data-delete-treatment]').forEach(b=>b.onclick=async()=>{const index=Number(b.dataset.deleteTreatment),removed=treatmentCatalog[index];if(!removed)return;if(!await askConfirm(`确定删除“${removed.name}”吗？`))return;try{if(removed.serverBacked)await apiFetch(`/treatments/${removed.id}`,{method:'DELETE'});treatmentCatalog.splice(index,1);delete selectedTreatments[removed.id];localStorage.setItem('hp_treatments',JSON.stringify(treatmentCatalog));renderVisitTreatments();renderTreatmentManager();toast('理疗项目已删除');}catch(error){toast(`删除失败：${error.message}`);}});
+          $('saveTreatments').onclick=async()=>{const next=treatmentCatalog.map((item,i)=>({...item,name:body.querySelector(`[data-treatment-name="${i}"]`).value.trim()||'未命名项目',unit:body.querySelector(`[data-treatment-unit="${i}"]`).value.trim()||'次',price:Number(body.querySelector(`[data-treatment-price="${i}"]`).value||0),enabled:body.querySelector(`[data-treatment-enabled="${i}"]`).value==='1',sortOrder:i}));try{const saved=[];for(const item of next){const bodyData={name:item.name,unit:item.unit,price:item.price,enabled:item.enabled,sortOrder:item.sortOrder};const result=item.serverBacked?await apiFetch(`/treatments/${item.id}`,{method:'PUT',body:JSON.stringify(bodyData)}):await apiFetch('/treatments',{method:'POST',body:JSON.stringify(bodyData)});saved.push(normalizeTreatment(result));}treatmentCatalog=saved;localStorage.setItem('hp_treatments',JSON.stringify(treatmentCatalog));renderVisitTreatments();addAudit('修改','治疗理疗','修改项目或收费');toast('治疗理疗项目已保存');renderTreatmentManager();}catch(error){toast(`保存失败：${error.message}`);}};
+        };
+        body.innerHTML='<div class="card sub">正在读取理疗项目...</div>';
+        loadTreatmentsFromServer().then(renderTreatmentManager).catch(error=>{body.innerHTML=`<div class="card sub">读取理疗项目失败：${error.message}</div>`;});
+      }
+      if(page==='catalog'){
+        const renderCatalog=()=>{body.innerHTML=`<div class="hint">结算价由企业按诊所维护，诊所不可修改。患者单价默认采用结算价×当前倍率（${multiplier}），诊所可以直接修改患者单价。</div><div class="card table-wrap"><table><thead><tr><th>药名</th><th>内部编码</th><th>诊所结算价(元/g)</th><th>患者单价(元/g)</th></tr></thead><tbody>${catalog.map((d,i)=>{const defaultPrice=Number(d.price)*multiplier;return `<tr><td>${d.name}</td><td>${d.code}</td><td>${Number(d.price).toFixed(4)}</td><td><input data-patient-price="${i}" data-default-price="${defaultPrice}" type="number" min="0" step="0.0001" value="${patientUnitPrice(d).toFixed(4)}"></td></tr>`;}).join('')}</tbody></table><div class="row-actions"><span class="sub">若填写为倍率默认价，则保存为当前患者单价；后续倍率变化不会自动覆盖已手动保存的患者单价。</span><button class="btn primary" id="savePatientPrices">保存患者单价</button></div></div>`;
+          $('savePatientPrices').onclick=async()=>{const updates=[...body.querySelectorAll('[data-patient-price]')].map(input=>{const d=catalog[Number(input.dataset.patientPrice)],v=Number(input.value||0);d.patientPrice=v;return apiFetch(`/catalog/${d.id}/price`,{method:'PUT',body:JSON.stringify({patientUnitPrice:v})});});try{await Promise.all(updates);localStorage.setItem('hp_catalog',JSON.stringify(catalog));renderRows();addAudit('修改','药品患者单价','修改逐味患者单价');toast('药品患者单价已保存');}catch(error){toast(`保存失败：${error.message}`);}};
+        };
+        body.innerHTML='<div class="card sub">正在读取药品价格...</div>';
+        loadCatalogFromServer().then(()=>{renderCatalog();renderRows();}).catch(error=>{body.innerHTML=`<div class="card sub">读取药品价格失败：${error.message}</div>`;});
+      }
+      if(page==='statistics')renderStatistics();
+      if(page==='settings'){
+        renderSettings('clinic');
+      }
+      window.scrollTo({top:0,behavior:'smooth'});
+    }
+    function updateBreadcrumb(page='new'){
+      const suffix={new:'接诊开方',history:'历史处方',formulas:'处方模板',patients:'病历管理',processingQueue:'待生产处方',treatments:'项目管理',catalog:'药品明细',statistics:'数据统计',settings:'设置'}[page]||'接诊开方',breadcrumb=document.querySelector('.breadcrumb');
+      if(!breadcrumb)return;breadcrumb.querySelector('b').textContent='开方工作台';breadcrumb.lastChild.textContent=suffix;
+    }
+    function saveCurrentPrescription(){prescriptions[currentPrescriptionIndex].data=snapshot();}
+    async function validateCompletion(){
+      const mobile=/^1\d{10}$/;
+      if(!value('patientName')){toast('请填写患者姓名');$('patientName').focus();return false;}
+      if(!value('age')){toast('请填写患者年龄');$('age').focus();return false;}
+      if(!mobile.test(value('patientTel'))){toast('请填写正确的11位患者手机号');$('patientTel').focus();return false;}
+      if(!value('diagnosis')){toast('请填写临床诊断');$('diagnosis').focus();return false;}
+      const hasTreatment=Object.values(selectedTreatments).some(v=>Number(v)>0),hasPrescription=prescriptions.some(p=>p.data?.rows?.length);
+      if(!hasTreatment&&!hasPrescription){toast('请至少添加一张饮片处方或一个理疗项目');return false;}
+      for(let i=0;i<prescriptions.length;i++){
+        const s=prescriptions[i].data;
+        if(!s?.rows?.length)continue;
+        if(Number(s.doses)<=0||s.rows.some(r=>Number(r.dose)<=0)){toast(`${prescriptions[i].name}的贴数和每味用量必须大于0`);return false;}
+        if(new Set(s.rows.map(r=>r.code)).size!==s.rows.length&&!await askConfirm(`${prescriptions[i].name}存在重复药品，是否继续？`))return false;
+        if(requiresProcessing(s.processingType)&&(!s.receiver||!mobile.test(s.receiverTel||'')||!s.address)){toast(`${prescriptions[i].name}选择了代加工，请完整填写收件人、手机号和地址`);return false;}
+      }
+      const patients=readList('hp_patients'),name=value('patientName'),age=value('age'),tel=value('patientTel');
+      const conflict=patients.find(p=>(p.tel===tel&&(p.name!==name||p.age!==age))||(p.name===name&&p.age===age&&p.tel!==tel));
+      if(conflict&&!await askConfirm(`患者资料可能与已有档案“${conflict.name} / ${conflict.tel}”重复或冲突，仍要继续吗？`))return false;
+      return true;
+    }
+    function renderPrescriptionTabs(){
+      $('prescriptionTabs').innerHTML=prescriptions.map((p,i)=>{const label=p.data?usageLabel(p.data.usage):'内服';return `<span class="rx-tab-wrap"><button class="rx-tab ${i===currentPrescriptionIndex?'active':''}" data-rx-tab="${i}">${p.name}${label!=='内服'?` · ${label}`:''}</button><button type="button" class="rx-delete no-print" data-delete-rx="${i}" title="删除${p.name}" aria-label="删除${p.name}">×</button></span>`;}).join('');
+      $('prescriptionTabs').querySelectorAll('[data-rx-tab]').forEach(b=>b.onclick=()=>{
+        const next=Number(b.dataset.rxTab);if(next===currentPrescriptionIndex)return;saveCurrentPrescription();currentPrescriptionIndex=next;loadSnapshot(prescriptions[next].data);renderPrescriptionTabs();
+      });
+      $('prescriptionTabs').querySelectorAll('[data-delete-rx]').forEach(button=>button.onclick=event=>{
+        event.stopPropagation();if(prescriptions.length===1){toast('至少保留一张处方');return;}
+        saveCurrentPrescription();const index=Number(button.dataset.deleteRx),wasCurrent=index===currentPrescriptionIndex;prescriptions.splice(index,1);prescriptions.forEach((item,i)=>item.name=`处方${i+1}`);
+        if(index<currentPrescriptionIndex)currentPrescriptionIndex--;else if(currentPrescriptionIndex>=prescriptions.length)currentPrescriptionIndex=prescriptions.length-1;
+        if(wasCurrent)loadSnapshot(prescriptions[currentPrescriptionIndex].data);renderPrescriptionTabs();toast('处方已删除');
+      });
+    }
+    function addPrescription(){
+      saveCurrentPrescription();
+      const base=snapshot();
+      base.usage='1';base.doses='7';base.packets='2';base.processingType='decoction';base.pillSubtype='water';base.clinicProcessingFee=String(clinicProcessingDefault('decoction'));base.enterpriseProcessingFee=processingPrices.decoction;base.requirements='';base.rows=[];
+      prescriptions.push({name:`处方${prescriptions.length+1}`,data:base});currentPrescriptionIndex=prescriptions.length-1;loadSnapshot(base);renderPrescriptionTabs();toast('已添加一张处方');
+    }
+    $('addDrug').onclick=()=>{const lastIndex=rows.length-1;if(lastIndex>=0&&!rows[lastIndex].drug?.code){document.querySelector(`[data-drug-search="${lastIndex}"]`)?.focus();return;}rows.push(blankDrugRow());renderRows();requestAnimationFrame(()=>document.querySelector(`[data-drug-search="${rows.length-1}"]`)?.focus());};
+    $('addPrescription').onclick=addPrescription;
+    function clearPrescriptionWorkspace(){
+      ['patientName','age','patientTel','currentAddress','diagnosis','medicalHistory','requirements','receiver','receiverTel','region','receiverProvince','receiverCity','receiverDistrict','address','advice'].forEach(id=>$(id).value='');
+      $('sex').value='3';$('processingType').value='decoction';$('processingFields').hidden=false;$('deliverySection').hidden=false;$('clinicProcessingFee').value=clinicProcessingDefault('decoction');$('doses').value='7';$('packets').value='2';refreshProcessingUsage(true);
+      selectedTreatments={};treatmentDrafts=[];rows=[];prescriptions=[{name:'处方1',data:null}];currentPrescriptionIndex=0;activeDraftId='';
+      renderVisitTreatments();renderRows();renderPrescriptionTabs();renderContext();calculate();updatePatientAvatar();
+    }
+    $('saveDraftBtn').onclick=async()=>{
+      const draft=captureVisitDraft(),first=draft.prescriptions[0]?.data||snapshot(),body={title:`${first.patientName||'未命名患者'} ${first.diagnosis||'开方草稿'}`,patientId:null,patientName:first.patientName||'',patientPhone:first.patientTel||'',diagnosis:first.diagnosis||'',payload:draft};
+      try{
+        const saved=activeDraftId?await apiFetch(`/drafts/${activeDraftId}`,{method:'PUT',body:JSON.stringify(body)}):await apiFetch('/drafts',{method:'POST',body:JSON.stringify(body)});
+        activeDraftId=saved.id;savePatient();formDirty=false;
+        if(workPatients[currentWorkPatientIndex]){
+          workPatients.splice(currentWorkPatientIndex,1);
+          currentWorkPatientIndex=Math.min(currentWorkPatientIndex,Math.max(0,workPatients.length-1));
+          renderWorkPatients();
+          if(workPatients.length)chooseWorkPatient(currentWorkPatientIndex);else clearPrescriptionWorkspace();
+        }
+        renderContext();toast('草稿已保存到本地');
+      }catch(error){toast(`保存草稿失败：${error.message}`);}
+    };
+    $('saveFormulaBtn').onclick=async()=>{const name=prompt('请输入常用处方名称：',value('diagnosis')||'我的常用处方');if(!name)return;const formula={...snapshot(),formulaName:name};try{await apiFetch('/formulas',{method:'POST',body:JSON.stringify(formulaPayload(formula))});await loadFormulasFromServer();renderContext('formulas');toast('常用处方已保存到本地');}catch(error){toast(`保存常用处方失败：${error.message}`);}};
+    const workPatients=[
+      {name:'李明',sex:'1',age:'42岁',tel:'13800000000',currentAddress:'陕西省西安市莲湖区示例路88号',medicalHistory:'慢性胃炎3年',diagnosis:'脾胃虚弱'},
+      {name:'王女士',sex:'2',age:'36岁',tel:'13900000001',currentAddress:'陕西省西安市雁塔区',medicalHistory:'无特殊既往病史',diagnosis:'气血不足'},
+      {name:'赵强',sex:'1',age:'51岁',tel:'13700000002',currentAddress:'陕西省西安市未央区',medicalHistory:'高血压5年',diagnosis:''}
+    ];
+    let currentWorkPatientIndex=0;
+    const escapeText=text=>String(text??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+    const patientLookupSeed=workPatients.map(patient=>({...patient}));
+    let patientSearchSeq=0;const patientSearchTimers={};
+    function applyPatientRecord(patient){const selected={name:patient.name||'',sex:String(patient.sex||'3'),age:patient.age||'',tel:patient.tel||'',currentAddress:patient.currentAddress||'',medicalHistory:patient.medicalHistory||'',diagnosis:patient.diagnosis||''};const existing=workPatients.findIndex(item=>item.name===selected.name&&item.tel===selected.tel);if(existing>=0){currentWorkPatientIndex=existing;Object.assign(workPatients[existing],selected);}else{Object.assign(workPatients[currentWorkPatientIndex]||{},selected);}$('patientName').value=selected.name;$('sex').value=selected.sex;$('age').value=selected.age;$('patientTel').value=selected.tel;$('currentAddress').value=selected.currentAddress;$('medicalHistory').value=selected.medicalHistory;$('diagnosis').value=selected.diagnosis;$('receiver').value=selected.name;$('receiverTel').value=selected.tel;$('address').value=selected.currentAddress;restoreDeliveryFields({...selected,patientName:selected.name,patientTel:selected.tel,address:selected.currentAddress});['patientNameSearchResults','patientTelSearchResults'].forEach(id=>$(id).hidden=true);$('patientName').setAttribute('aria-expanded','false');$('patientTel').setAttribute('aria-expanded','false');updatePatientAvatar();renderWorkPatients();renderContext('history');formDirty=true;toast(`已录入患者：${selected.name}`);}
+    async function searchPatientRecords(inputId,boxId){
+      const input=$(inputId),box=$(boxId),query=input.value.trim(),seq=++patientSearchSeq;
+      const otherBox=$(boxId==='patientNameSearchResults'?'patientTelSearchResults':'patientNameSearchResults');otherBox.hidden=true;
+      if(!query){box.hidden=true;input.setAttribute('aria-expanded','false');return;}
+      box.innerHTML='<div class="diagnosis-empty">正在检索历史患者...</div>';box.hidden=false;input.setAttribute('aria-expanded','true');
+      let remote=[];try{remote=(await apiFetch(`/patients?q=${encodeURIComponent(query)}&limit=20`)).map(normalizePatient);}catch{}
+      if(seq!==patientSearchSeq)return;
+      const historical=readList('hp_history').filter(record=>`${record.patientName||''} ${record.patientTel||''}`.toLowerCase().includes(query.toLowerCase())).map(record=>({name:record.patientName||'',tel:record.patientTel||'',sex:String(record.sex||'3'),age:record.age||'',currentAddress:record.currentAddress||'',medicalHistory:record.medicalHistory||'',diagnosis:record.diagnosis||''}));
+      const saved=readList('hp_patients').map(normalizePatient).filter(record=>`${record.name} ${record.tel}`.toLowerCase().includes(query.toLowerCase()));
+      const seeded=patientLookupSeed.filter(record=>`${record.name} ${record.tel}`.toLowerCase().includes(query.toLowerCase())),combined=[...remote,...saved,...historical,...seeded],deduped=new Map();
+      combined.forEach(record=>{if(!record.name&&!record.tel)return;const key=`${record.name}|${record.tel}`,old=deduped.get(key)||{};deduped.set(key,{...record,...old,medicalHistory:old.medicalHistory||record.medicalHistory||'',currentAddress:old.currentAddress||record.currentAddress||'',diagnosis:old.diagnosis||record.diagnosis||''});});
+      const matches=[...deduped.values()].sort((a,b)=>Number(b.name===query||b.tel===query)-Number(a.name===query||a.tel===query)).slice(0,12);
+      box.innerHTML=matches.length?matches.map((patient,index)=>`<button type="button" class="patient-search-option" data-patient-search-option="${index}"><strong>${escapeText(patient.name||'未填写姓名')}</strong><span>${escapeText(patient.tel||'未填写电话')} · ${escapeText(patient.age||'年龄未知')}</span><small>${escapeText(patient.currentAddress||'未填写住址')}</small></button>`).join(''):'<div class="diagnosis-empty">未找到匹配患者，可直接录入新患者</div>';
+      box.querySelectorAll('[data-patient-search-option]').forEach(button=>button.onmousedown=async event=>{event.preventDefault();const patient=matches[Number(button.dataset.patientSearchOption)];if(!patient)return;box.hidden=true;if(await askConfirm(`确认录入患者“${patient.name} / ${patient.tel}”的信息吗？`))applyPatientRecord(patient);});
+    }
+    [['patientName','patientNameSearchResults'],['patientTel','patientTelSearchResults']].forEach(([inputId,boxId])=>{const input=$(inputId),box=$(boxId);input.oninput=()=>{clearTimeout(patientSearchTimers[inputId]);patientSearchTimers[inputId]=setTimeout(()=>searchPatientRecords(inputId,boxId),160);};input.onfocus=()=>{if(input.value.trim())searchPatientRecords(inputId,boxId);};input.onkeydown=event=>{if(event.key==='Enter'&&!box.hidden){event.preventDefault();box.querySelector('[data-patient-search-option]')?.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true}));}if(event.key==='Escape'){box.hidden=true;input.setAttribute('aria-expanded','false');}};input.onblur=()=>setTimeout(()=>{box.hidden=true;input.setAttribute('aria-expanded','false');},140);});
+    function renderWorkPatients(){
+      const sexNames={1:'男',2:'女',3:'未知'};
+      $('workPatientList').innerHTML=workPatients.map((p,i)=>`<div class="patient-item ${i===currentWorkPatientIndex?'active':''}" data-work-patient="${i}"><strong>${p.name||'新门诊患者'}</strong><div class="sub"><span>${p.age||'年龄待填'} · ${sexNames[p.sex]||'未知'}</span><span>${i===currentWorkPatientIndex?'开方中':'待诊'}</span></div></div>`).join('');
+      $('workPatientList').querySelectorAll('[data-work-patient]').forEach(x=>x.onclick=()=>chooseWorkPatient(Number(x.dataset.workPatient)));
+    }
+    function updatePatientAvatar(){const avatar=document.querySelector('.patient-avatar');if(avatar)avatar.textContent=(value('patientName')||'患').slice(0,1);}
+    function chooseWorkPatient(index){
+      const p=workPatients[index]; if(!p)return;
+      currentWorkPatientIndex=index;
+      $('patientName').value=p.name;$('sex').value=p.sex;$('age').value=p.age;$('patientTel').value=p.tel;$('currentAddress').value=p.currentAddress||'';$('medicalHistory').value=p.medicalHistory||'';$('diagnosis').value=p.diagnosis;
+      $('receiver').value=p.name;$('receiverTel').value=p.tel;$('address').value=p.currentAddress||'';restoreDeliveryFields({...p,patientName:p.name,patientTel:p.tel,address:p.currentAddress||''});
+      updatePatientAvatar();renderWorkPatients();
+      renderContext('history');
+      toast(`已选择患者：${p.name}`);
+    }
+    function syncCurrentOutpatient(){
+      const p=workPatients[currentWorkPatientIndex];if(!p)return;
+      Object.assign(p,{name:value('patientName'),age:value('age'),tel:value('patientTel'),currentAddress:value('currentAddress'),medicalHistory:value('medicalHistory'),sex:$('sex').value,diagnosis:value('diagnosis')});
+      if(p.name&&p.age&&p.tel){
+        const duplicate=workPatients.findIndex((x,i)=>i!==currentWorkPatientIndex&&x.name===p.name&&x.age===p.age&&x.tel===p.tel);
+        if(duplicate>=0){workPatients.splice(currentWorkPatientIndex,1);currentWorkPatientIndex=duplicate>currentWorkPatientIndex?duplicate-1:duplicate;toast('已归入该患者的同一份病历');}
+      }
+      updatePatientAvatar();renderWorkPatients();renderContext('history');
+    }
+    let historyContextSeq=0;
+    function recordDrugNames(record){
+      const fromRows=(record?.rows||[]).map(row=>catalog.find(drug=>drug.code===row.code)?.name||row.name||row.drugName).filter(Boolean);
+      const fromItems=(record?.items||[]).map(item=>item.drugNameSnapshot||item.drug_name_snapshot||item.drugName||item.name).filter(Boolean);
+      return [...new Set([...fromRows,...fromItems])].join('、')||'未记录药材';
+    }
+    function renderContext(){
+      const seq=++historyContextSeq,patientLabel=value('patientName')||'当前患者',historyContent=$('historyContextContent'),formulaContent=$('formulaContextContent');
+      const formulas=readList('hp_formulas');
+      formulaContent.innerHTML=`<div class="quick-list">${formulas.length?formulas.map((x,i)=>`<button type="button" data-context-formula="${i}">${x.formulaName}<br><span class="sub">${(x.rows||[]).length}味</span><span class="formula-drugs">${escapeText(recordDrugNames(x))}</span></button>`).join(''):'<div class="sub">暂无常用处方，可在药品明细下方保存</div>'}</div>`;
+      formulaContent.querySelectorAll('[data-context-formula]').forEach(b=>b.onclick=async()=>{const formula=formulas[Number(b.dataset.contextFormula)];if(await askConfirm(`确认调用常用处方“${formula.formulaName}”吗？`))loadSnapshot(formula);});
+      const tel=value('patientTel'),name=value('patientName'),age=value('age');
+      if(!tel||!name){
+        const localHistory=readList('hp_history').filter(x=>x.patientName===name&&x.age===age&&x.patientTel===tel);
+        historyContent.innerHTML=`<div class="quick-list">${localHistory.length?localHistory.map((x,i)=>`<button type="button" data-context-history-local="${i}">${x.diagnosis||'未填写诊断'} · ${x.doses||1}贴<br><span class="sub">${new Date(x.savedAt).toLocaleDateString()}</span><span class="formula-drugs">${escapeText(recordDrugNames(x))}</span></button>`).join(''):`<div class="sub">${patientLabel}暂无历史处方</div>`}</div>`;
+        historyContent.querySelectorAll('[data-context-history-local]').forEach(b=>b.onclick=async()=>{const record=localHistory[Number(b.dataset.contextHistoryLocal)];if(await askConfirm(`确认调用历史处方“${record.diagnosis||'未填写诊断'}”吗？`))loadSnapshot(record);});
+        return;
+      }
+      historyContent.innerHTML='<div class="sub">正在读取历史处方...</div>';
+      apiFetch(`/patients?q=${encodeURIComponent(tel)}&limit=10`).then(list=>{
+        if(seq!==historyContextSeq)return;
+        const patient=(list||[]).map(normalizePatient).find(p=>p.name===name&&p.age===age&&p.tel===tel);
+        if(!patient?.id){historyContent.innerHTML=`<div class="sub">${patientLabel}暂无历史处方</div>`;return null;}
+        return apiFetch(`/patients/${patient.id}`);
+      }).then(detail=>{
+        if(!detail||seq!==historyContextSeq)return;
+        const history=(detail.prescriptions||[]).filter(x=>(x.status||'completed')!=='voided').slice(0,8);
+        historyContent.innerHTML=`<div class="quick-list">${history.length?history.map((x,i)=>{const drugCount=Number(x.itemCount||x.item_count||0),treatmentCount=Number(x.treatmentCount||x.treatment_count||0),contentText=drugCount?`${drugCount}味 · ${x.doses||1}贴`:treatmentCount?`${treatmentCount}个理疗项目`:'未录入明细';return `<button type="button" data-context-history="${i}">${x.diagnosis||'未填写诊断'} · ${contentText}<br><span class="sub">${new Date(x.completedAt||x.completed_at||x.createdAt||x.created_at).toLocaleDateString()}</span><span class="formula-drugs">${escapeText(recordDrugNames(x))}</span></button>`;}).join(''):`<div class="sub">${patientLabel}暂无历史处方</div>`}</div>`;
+        historyContent.querySelectorAll('[data-context-history]').forEach(b=>b.onclick=async()=>{const summary=history[Number(b.dataset.contextHistory)];if(!await askConfirm(`确认调用历史处方“${summary.diagnosis||'未填写诊断'}”吗？`))return;try{b.disabled=true;b.textContent='读取中...';loadSnapshot(normalizeBackendPrescription(await apiFetch(`/prescriptions/${summary.id}`)));}catch(error){toast(`读取历史处方失败：${error.message}`);}finally{renderContext();}});
+      }).catch(()=>{if(seq===historyContextSeq)historyContent.innerHTML=`<div class="sub">${patientLabel}暂无历史处方</div>`;});
+    }
+    $('newPatientBtn').onclick=()=>{
+      workPatients.push({name:'',sex:'3',age:'',tel:'',currentAddress:'',diagnosis:''});currentWorkPatientIndex=workPatients.length-1;
+      ['patientName','age','patientTel','currentAddress','diagnosis','medicalHistory','requirements','receiver','receiverTel','region','receiverProvince','receiverCity','receiverDistrict','address'].forEach(id=>$(id).value='');
+      $('patientNameSearchResults').hidden=true;$('patientTelSearchResults').hidden=true;
+      $('sex').value='3';$('processingType').value='decoction';$('processingFields').hidden=false;$('deliverySection').hidden=false;$('clinicProcessingFee').value=clinicProcessingDefault('decoction');refreshProcessingUsage(true);selectedTreatments={};treatmentDrafts=[];renderVisitTreatments();rows=[];renderRows();prescriptions=[{name:'处方1',data:null}];currentPrescriptionIndex=0;renderPrescriptionTabs();
+      updatePatientAvatar();renderWorkPatients();
+      renderContext('history');calculate();showPrescription();$('patientName').focus();toast('请填写患者姓名和电话');
+    };
+    ['patientName','age','patientTel','currentAddress','medicalHistory','diagnosis'].forEach(id=>$(id).addEventListener('input',syncCurrentOutpatient));
+    $('currentAddress').addEventListener('input',()=>{const address=value('currentAddress');$('address').value=address;fillRegionFromAddress(address,true);calculate();});
+    $('sex').addEventListener('change',syncCurrentOutpatient);
+    $('feePreviewBtn').onclick=()=>{
+      $('feeDialogActions').hidden=true;
+      saveCurrentPrescription();
+      let drugGrand=0,processingGrand=0,expressGrand=0;
+      const prescriptionHtml=prescriptions.filter(p=>p.data?.rows?.length).map((p,i)=>{
+        const s=p.data,doses=Number(s.doses||0),settlement=s.rows.reduce((sum,r)=>{const drug=catalog.find(d=>d.code===r.code)||catalog[0];return sum+Number(r.dose||0)*doses*drug.price;},0);
+        const drugFee=chargesForDrugs(s.processingType)?s.rows.reduce((sum,r)=>{const drug=catalog.find(d=>d.code===r.code)||catalog[0];return sum+Number(r.dose||0)*doses*patientUnitPrice(drug);},0):0,processed=requiresProcessing(s.processingType),processing=processed?Number(s.clinicProcessingFee||0):0,express=processed?deliveryRate(s).amount:0;drugGrand+=drugFee;processingGrand+=processing;expressGrand+=express;
+        const drugDetails=s.rows.length?`<div class="table-wrap" style="margin:10px 0"><table><thead><tr><th>中药</th><th>单贴剂量</th><th>贴数</th><th>总量</th><th class="money">患者药费</th></tr></thead><tbody>${s.rows.map(r=>{const drug=catalog.find(d=>d.code===r.code)||catalog[0],dose=Number(r.dose||0),amount=chargesForDrugs(s.processingType)?dose*doses*patientUnitPrice(drug):0;return `<tr><td>${drug.name}</td><td>${dose}g</td><td>${doses}</td><td>${dose*doses}g</td><td class="money">${money(amount)}</td></tr>`;}).join('')}</tbody></table></div>`:'<div class="sub">尚未添加中药</div>';
+        return `<section style="padding:0 0 16px;margin-bottom:16px;border-bottom:1px solid var(--line)"><div class="row-actions" style="margin:0 0 8px"><strong>${p.name} · ${usageLabel(s.usage)}</strong><strong>${money(drugFee)}</strong></div>${drugDetails}<div class="price-line"><span>药费小计</span><span>${money(drugFee)}</span></div></section>`;
+      }).join('');
+      const treatmentItems=treatmentCatalog.filter(t=>Number(selectedTreatments[t.id]||0)>0),treatmentTotal=treatmentItems.reduce((sum,t)=>sum+Number(t.price||0)*Number(selectedTreatments[t.id]),0);
+      const treatmentHtml=treatmentItems.length?`<section style="padding:0 0 16px;margin-bottom:16px;border-bottom:1px solid var(--line)"><div class="row-actions" style="margin:0 0 8px"><strong>治疗理疗</strong><strong>${money(treatmentTotal)}</strong></div>${treatmentItems.map(t=>{const qty=Number(selectedTreatments[t.id]);return `<div class="price-line"><span>${t.name} × ${qty}</span><span>${money(Number(t.price)*qty)}</span></div>`;}).join('')}</section>`:'';
+      const total=drugGrand+treatmentTotal+processingGrand+expressGrand;
+      $('feeDialogBody').innerHTML=prescriptionHtml+treatmentHtml+`<div class="visit-fee-summary"><div class="price-line"><span>药费合计</span><span>${money(drugGrand)}</span></div><div class="price-line"><span>理疗费用</span><span>${money(treatmentTotal)}</span></div><div class="price-line"><span>代加工费</span><span>${money(processingGrand)}</span></div><div class="price-line"><span>快递运费</span><span>${money(expressGrand)}</span></div><div class="price-line total"><span>本次就诊总金额</span><strong>${money(total)}</strong></div></div>`;
+      $('feeDialog').showModal();
+    };
+    $('feeDetailLink').onclick=()=>$('feePreviewBtn').click();
+    $('printPrescriptionBtn').onclick=()=>{saveCurrentPrescription();lastPrintBatch=null;openPrintChoice(true);};
+    $('printSelectedDocuments').onclick=()=>printDocuments([...document.querySelectorAll('[data-print-choice]:checked')].map(input=>input.dataset.printChoice));
+    $('printHistoricalPrescription').onclick=printHistoricalPrescriptionWithoutPrice;
+    $('viewProductionPayload').onclick=viewProductionPayload;
+    $('submitProcessingOrder').onclick=()=>processOrderAction('submit');
+    $('cancelProcessingOrder').onclick=()=>processOrderAction('cancel');
+    $('suspendProcessingOrder').onclick=()=>processOrderAction('suspend');
+    $('processingQueueCard').onclick=()=>openManager('processingQueue');
+    $('patientRecordsJump').onclick=()=>openManager('patients');
+    $('formulaTemplatesJump').onclick=()=>openManager('formulas');
+    async function finalizeVisit(){
+      const completeButton=$('completeVisitBtn');if(completeButton.dataset.busy==='1')return;
+      completeButton.dataset.busy='1';completeButton.disabled=true;
+      let serverResult=null;
+      try{
+        const patientId=await syncPatientToServer();
+        if(!patientId)throw new Error('患者档案同步失败，未获得患者ID');
+        serverResult=await apiFetch('/visits/complete',{method:'POST',body:JSON.stringify(completeVisitPayload(patientId))});
+        if(activeDraftId){await apiFetch(`/drafts/${activeDraftId}`,{method:'DELETE'}).catch(()=>null);activeDraftId='';}
+      }catch(error){
+        completeButton.dataset.busy='0';completeButton.disabled=false;toast(`完成接诊失败：${error.message}`);return;
+      }
+      const visitId=serverResult?.visitId||`VISIT${Date.now()}`,list=readList('hp_history');
+      const treatmentPrices={};treatmentCatalog.forEach(t=>{if(Number(selectedTreatments[t.id]||0)>0)treatmentPrices[t.id]={name:t.name,price:Number(t.price||0)};});
+      const completedPrescriptions=prescriptions.filter(p=>p.data?.rows?.length);
+      if(!completedPrescriptions.length&&Object.keys(treatmentPrices).length)completedPrescriptions.push({name:'治疗理疗',data:{...snapshot(),rows:[],doses:'1',packets:'1',specification:'200',processingType:'none',clinicProcessingFee:'0',expressFee:'0'}});
+      completedPrescriptions.forEach((p,index)=>{const rowPrices={},createdPrescription=serverResult?.prescriptions?.[index],prescriptionId=createdPrescription?.prescriptionNo||`${visitId}-${index+1}`;(p.data.rows||[]).forEach(r=>{const d=catalog.find(x=>x.code===r.code)||catalog[0];rowPrices[r.code]=patientUnitPrice(d);});const record={...p.data,prescriptionId,backendPrescriptionId:createdPrescription?.prescriptionId||'',treatments:{...selectedTreatments},treatmentPrices,rowPrices,doctorName:currentMember?.name||settings.doctorName,status:'已完成',visitId};list.unshift(record);if(requiresProcessing(p.data.processingType)){const createdAt=new Date(),minutes=Number(settings.coolingMinutes||10);processingOrders.unshift({id:createdPrescription?.processingOrderId||`PO${Date.now()}-${index+1}`,prescriptionBackendId:createdPrescription?.prescriptionId||'',prescriptionId,visitId,patientName:p.data.patientName,doctorName:record.doctorName,processingType:p.data.processingType,createdAt:createdAt.toISOString(),coolingMinutes:minutes,coolingUntil:new Date(createdAt.getTime()+minutes*60000).toISOString(),status:'cooling',reminderStage:0,data:record});}});writeList('hp_history',list);saveProcessingOrders();await refreshProcessingStates();savePatient();
+      $('jsonOutput').textContent=JSON.stringify(completedPrescriptions.map((p,i)=>payload(p.data,i)),null,2);
+      addAudit('完成','接诊',`${value('patientName')}，${completedPrescriptions.length}张处方`);
+      lastPrintBatch=completedPrescriptions.map(p=>structuredClone(p.data));
+      lastPrintVisitData={...snapshot(),rows:[],treatments:{...selectedTreatments},treatmentPrices,visitId};
+      workPatients.splice(currentWorkPatientIndex,1);
+      rows=[];selectedTreatments={};treatmentDrafts=[];renderVisitTreatments();prescriptions=[{name:'处方1',data:null}];currentPrescriptionIndex=0;$('processingType').value='decoction';$('processingFields').hidden=false;$('deliverySection').hidden=false;$('clinicProcessingFee').value=clinicProcessingDefault('decoction');$('doses').value='7';$('packets').value='2';refreshProcessingUsage(true);renderRows();renderPrescriptionTabs();
+      if(workPatients.length){currentWorkPatientIndex=Math.min(currentWorkPatientIndex,workPatients.length-1);chooseWorkPatient(currentWorkPatientIndex);}
+      else{['patientName','age','patientTel','currentAddress','diagnosis','medicalHistory','requirements','receiver','receiverTel','region','receiverProvince','receiverCity','receiverDistrict','address'].forEach(id=>$(id).value='');$('sex').value='3';renderWorkPatients();renderContext('history');}
+      formDirty=false;completeButton.dataset.busy='0';completeButton.disabled=false;toast('接诊已完成');
+    }
+    $('completeVisitBtn').onclick=async()=>{saveCurrentPrescription();if(!await validateCompletion())return;$('feePreviewBtn').click();$('feeDialogActions').hidden=false;};
+    $('confirmCompleteVisit').onclick=()=>{$('feeDialog').close();$('feeDialogActions').hidden=true;finalizeVisit();};
+    $('printBeforeComplete').onclick=()=>{saveCurrentPrescription();lastPrintBatch=null;printDocument('prescription');};
+    $('processingType').onchange=()=>{const type=$('processingType').value,processed=requiresProcessing(type);$('processingFields').hidden=!processed;$('deliverySection').hidden=!processed;$('pillSubtypeField').hidden=type!=='pill';$('clinicProcessingFee').value=processed?clinicProcessingDefault(type):0;if(processed){if(!value('receiver'))$('receiver').value=value('patientName');if(!value('receiverTel'))$('receiverTel').value=value('patientTel');if(!value('address'))$('address').value=value('currentAddress');}refreshProcessingUsage(true);calculate();};
+    $('processingFields').hidden=false;$('deliverySection').hidden=false;$('clinicProcessingFee').value=clinicProcessingDefault('decoction');refreshProcessingUsage(true);
+    ['doses','packets','specification'].forEach(id=>$(id).addEventListener('input',()=>{refreshProcessingUsage();calculate();}));
+    $('address').addEventListener('input',()=>{fillRegionFromAddress(value('address'),true);calculate();});
+    ['receiverProvince','receiverCity','receiverDistrict'].forEach(id=>$(id).addEventListener('input',()=>{syncRegionValue();calculate();}));
+    $('clinicProcessingFee').oninput=calculate;
+    $('saveFirstPassword').onclick=async()=>{const password=$('firstNewPassword').value,confirmPassword=$('firstNewPasswordConfirm').value,error=$('firstPasswordError');error.textContent='';if(password.length<8){error.textContent='新密码至少8位';return;}if(password==='ChangeMe123!'||password==='123456'){error.textContent='新密码不能继续使用默认密码';return;}if(password!==confirmPassword){error.textContent='两次输入的密码不一致';return;}const oldToken=authToken;const orgCode=$('loginOrgCode')?.value.trim()||'';const account=$('loginAccount')?.value.trim()||'';try{await apiFetch('/auth/change-password',{method:'POST',body:JSON.stringify({currentPassword:document.getElementById('loginPassword').value,newPassword:password})});}catch(err){error.textContent=err.message||'密码修改失败';return;}
+    // 改密会刷新 token_version，旧 token 立即失效，需用新密码重新登录获取新 token。
+    try{
+      const result=await apiFetch('/auth/login',{method:'POST',body:JSON.stringify({organizationCode:orgCode,account,password})});
+      authToken='';localStorage.removeItem('hp_access_token');
+      currentMember.mustChangePassword=false;
+      $('loginPassword').value=password;
+      $('firstNewPassword').value='';$('firstNewPasswordConfirm').value='';
+      $('passwordChangeDialog').close();
+      await enterApp(result.user,false);
+      if(typeof loadClinicSettingsFromServer==='function')loadClinicSettingsFromServer().catch(()=>{});
+      toast('密码已修改');
+    }catch(err){authToken=oldToken;error.textContent=(err&&err.message)||'密码已修改，请重新登录';$('passwordChangeDialog').close();loginView.hidden=false;appView.hidden=true;}}
+    document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>openManager(b.dataset.page));
+    $('doctorMenuTrigger').onclick=event=>{event.stopPropagation();const open=$('doctorDropdown').hidden;$('doctorDropdown').hidden=!open;$('doctorMenuTrigger').classList.toggle('active',open);};
+    // 委托：点击下拉里的“退出登录”按钮触发登出；其余情况下仅阻止冒泡。
+    $('doctorDropdown').onclick=event=>{
+      if(event.target.closest('.logout-button')){ event.stopPropagation(); doLogout(); return; }
+      event.stopPropagation();
+    };
+    document.addEventListener('click',()=>{if(!$('doctorDropdown').hidden){$('doctorDropdown').hidden=true;$('doctorMenuTrigger').classList.remove('active');}});
+    $('backToPrescription').onclick=showPrescription;
+    ['doses'].forEach(id=>$(id).addEventListener('input',renderRows));
+    $('prescriptionView').addEventListener('input',()=>formDirty=true);
+    $('prescriptionView').addEventListener('change',()=>formDirty=true);
+    window.addEventListener('beforeunload',event=>{if(formDirty){event.preventDefault();event.returnValue='';}});
+    setInterval(()=>{if(!appView.hidden&&document.querySelector('[data-page="processingQueue"]')){refreshProcessingStates();showNextProcessingReminder();}},60000);
+    $('expressFee').value=settings.expressFee; refreshSettings(); renderRows();renderVisitTreatments();renderContext('history');renderPrescriptionTabs();updatePatientAvatar();renderWorkPatients();updateProcessingQueueBadge();
+    apiFetch('/auth/me').then(user=>enterApp(user,!!user.mustChangePassword)).catch(()=>{authToken='';localStorage.removeItem('hp_access_token');loginView.hidden=false;appView.hidden=true;});
+  </script>
 
-        
+  <script>
+    // V1 人工交接运行时：放在主业务脚本之后，确保不会被旧函数覆盖。
+    (function installHandoverRuntime(){
+      const previousApply=applyNavigationPermissions;
+      applyNavigationPermissions=function(){
+        previousApply();
+        const allowed=!currentMember||currentMember.role==='管理员'||!!(currentMember.permissions?.['生产订单']?.view||currentMember.permissions?.['生产订单']?.edit);
+        document.querySelectorAll('nav button[data-page="processingQueue"]').forEach(button=>button.hidden=!allowed);
+        const topCard=document.getElementById('processingQueueCard');if(topCard)topCard.hidden=!allowed;
+      };
+      const markDone=async orderId=>{if(!orderId)return;await apiFetch(`/processing-orders/${orderId}/action`,{method:'POST',body:JSON.stringify({action:'mark_handover_done',handoverNote:'人工已交接'})});toast('已标记为已人工交接');await refreshProcessingStates();if(!$('managementView').hidden&&$('managerTitle').textContent==='待生产处方')openManager('processingQueue');};
+      const modalButton=document.getElementById('markHandoverDoneButton');
+      if(modalButton)modalButton.onclick=async()=>{try{const id=document.getElementById('processingReminderDialog').dataset.orderId||activeReminderOrderId;await markDone(id);document.getElementById('processingReminderDialog').close();}catch(error){toast(`操作失败：${error.message}`);}};
+      const attachQueueButtons=()=>{document.querySelectorAll('[data-queue-view]').forEach(view=>{const order=processingOrders.find(item=>item.id===view.dataset.queueView);if(order?.status!=='pending_handover'||view.parentElement.querySelector('[data-queue-handover-done]'))return;const button=document.createElement('button');button.className='btn primary';button.dataset.queueHandoverDone=order.id;button.textContent='标记已人工交接';button.onclick=async()=>{try{button.disabled=true;await markDone(order.id);}catch(error){button.disabled=false;toast(`操作失败：${error.message}`);}};view.parentElement.append(' ',button);});};
+      new MutationObserver(attachQueueButtons).observe(document.getElementById('managerBody'),{childList:true,subtree:true});
+      attachQueueButtons();
+    })();
+  </script>
+
+  <script>
+    (function renderClinicTodayDate() {
+      const dateTarget = document.getElementById('clinicTodayDate');
+      if (!dateTarget) return;
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      dateTarget.textContent = `${year}-${month}-${day}`;
+    })();
+  </script>
+</body></html>
